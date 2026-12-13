@@ -212,9 +212,9 @@
 :root[data-board="midnight"], .bd-midnight {
   --sq-light: #444444;      /* ~2.3:1 against black, so squares read on OLED screens */
   --sq-dark: #000000;
-  --last: rgba(255, 176, 32, 0.3);
-  --select: rgba(255, 176, 32, 0.5);
-  --mark: rgba(255, 255, 255, 0.38);
+  --last: rgba(255, 176, 32, 0.48);
+  --select: rgba(255, 176, 32, 0.7);
+  --mark: rgba(255, 255, 255, 0.62);  /* dots read on grey tiles too */
   --piece-w: none;
   --piece-b: none;
   --pc-w: #f2f2f2;
