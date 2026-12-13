@@ -1,0 +1,692 @@
+@font-face {
+  font-family: "Fraunces";
+  src: url("../fonts/fraunces-latin-600-normal.woff2") format("woff2");
+  font-weight: 600;
+  font-style: normal;
+  font-display: swap;
+}
+
+/* ---------- Tokens ---------- */
+/* .tp-* classes scope a theme's tokens onto the theme picker previews. */
+:root, .tp-dark {
+  color-scheme: dark;
+  --bg: #1b2928;          /* spruce table */
+  --surface: #233532;
+  --surface-2: #2c403c;
+  --ink: #efe8d8;
+  --muted: #9cb0a7;
+  --line: rgba(239, 232, 216, 0.13);
+  --brass: #d6a84e;
+  --brass-ink: #2a1d06;
+  --danger: #e2574b;
+  --swatch-w: #aaa392;
+  --clock-on-bg: color-mix(in srgb, var(--brass) 16%, transparent);
+  --clock-on-ink: var(--brass);
+  --clock-low-bg: color-mix(in srgb, var(--danger) 18%, transparent);
+  --clock-low-ink: var(--danger);
+  --shadow: 0 10px 40px rgba(0, 0, 0, 0.45);
+  --radius: 14px;
+  --ui: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --display: "Fraunces", Georgia, serif;
+  --sat: env(safe-area-inset-top, 0px);
+  --sab: env(safe-area-inset-bottom, 0px);
+  --sal: env(safe-area-inset-left, 0px);
+  --sar: env(safe-area-inset-right, 0px);
+}
+
+@media (prefers-color-scheme: light) {
+  :root:not([data-theme="dark"]):not([data-theme="oled"]) {
+    color-scheme: light;
+    --bg: #d8dfd9;
+    --surface: #e8ede8;
+    --surface-2: #f4f6f2;
+    --ink: #1c2a28;
+    --muted: #586b64;
+    --line: rgba(28, 42, 40, 0.14);
+    --brass: #c08d2c;
+    --brass-ink: #241904;
+    --danger: #c8392e;
+    --swatch-w: #f4efe3;
+    --clock-on-bg: var(--brass);
+    --clock-on-ink: var(--brass-ink);
+    --clock-low-bg: var(--danger);
+    --clock-low-ink: #fff;
+    --shadow: 0 10px 40px rgba(30, 45, 40, 0.25);
+  }
+}
+
+:root[data-theme="light"], .tp-light {
+  color-scheme: light;
+  --bg: #d8dfd9;
+  --surface: #e8ede8;
+  --surface-2: #f4f6f2;
+  --ink: #1c2a28;
+  --muted: #586b64;
+  --line: rgba(28, 42, 40, 0.14);
+  --brass: #c08d2c;
+  --brass-ink: #241904;
+  --danger: #c8392e;
+  --swatch-w: #f4efe3;
+  --clock-on-bg: var(--brass);
+  --clock-on-ink: var(--brass-ink);
+  --clock-low-bg: var(--danger);
+  --clock-low-ink: #fff;
+  --shadow: 0 10px 40px rgba(30, 45, 40, 0.25);
+}
+
+/* OLED: true black, high contrast. Pixels that aren't showing anything stay off. */
+:root[data-theme="oled"], .tp-oled {
+  color-scheme: dark;
+  --bg: #000;
+  --surface: #000;
+  --surface-2: #0a0a0a;
+  --ink: #fff;
+  --muted: #b3b3b3;
+  --line: #3a3a3a;
+  --brass: #ffb020;          /* vivid amber accent */
+  --brass-ink: #000;
+  --danger: #ff453a;
+  --shadow: none;
+  --swatch-w: #fff;
+  --clock-on-bg: #000;
+  --clock-on-ink: var(--brass);
+  --clock-low-bg: #000;
+  --clock-low-ink: var(--danger);
+  --primary-bg: #000;
+  --primary-ink: var(--brass);
+}
+:root[data-theme="oled"] .toolbar,
+:root[data-theme="oled"] .clock,
+:root[data-theme="oled"] dialog.sheet,
+:root[data-theme="oled"] .overlay-card { border: 1px solid var(--line); }
+:root[data-theme="oled"] .toolbar { border-width: 1px 0 0; }
+:root[data-theme="oled"] .toolbar button { color: #d0d0d0; }
+:root[data-theme="oled"] .board-overlay { background: rgba(0, 0, 0, 0.6); backdrop-filter: none; -webkit-backdrop-filter: none; }
+:root[data-theme="oled"] dialog::backdrop { background: rgba(0, 0, 0, 0.8); }
+:root[data-theme="oled"] .seg button[aria-checked="true"],
+:root[data-theme="oled"] .tc-grid button[aria-pressed="true"] { background: #000; color: var(--brass); box-shadow: inset 0 0 0 1.5px var(--brass); }
+:root[data-theme="oled"] .tc-grid button[aria-pressed="true"] small { color: var(--brass); }
+:root[data-theme="oled"] .switch-row input:checked::after { background: #000; }
+
+/* ---------- Board schemes ----------
+   Chosen separately from the app appearance (lichess/chess.com style); each appearance
+   remembers its own board. Square colours are the widely used lichess/chess.com palettes,
+   plus low-glare boards for dark mode and a true-black board for OLED.
+   .bd-* classes scope a scheme onto the picker swatches. */
+:root {
+  --sq-light: #eeeed2; --sq-dark: #769656; --last: rgba(246, 246, 105, 0.55); --select: rgba(186, 202, 68, 0.85);
+  --mark: rgba(0, 0, 0, 0.16); --piece-w: drop-shadow(0 1.2px 0.6px rgba(0, 0, 0, 0.28)); --piece-b: drop-shadow(0 1.2px 0.6px rgba(0, 0, 0, 0.28));
+}
+/* Green: classic tournament / chess.com */
+:root[data-board="green"], .bd-green {
+  --sq-light: #eeeed2;
+  --sq-dark: #769656;
+  --last: rgba(246, 246, 105, 0.55);
+  --select: rgba(186, 202, 68, 0.85);
+  --mark: rgba(0, 0, 0, 0.16);
+  --piece-w: drop-shadow(0 1.2px 0.6px rgba(0, 0, 0, 0.28));
+  --piece-b: drop-shadow(0 1.2px 0.6px rgba(0, 0, 0, 0.28));
+}
+/* Brown: lichess classic */
+:root[data-board="brown"], .bd-brown {
+  --sq-light: #f0d9b5;
+  --sq-dark: #b58863;
+  --last: rgba(155, 199, 0, 0.41);
+  --select: rgba(20, 85, 30, 0.5);
+  --mark: rgba(20, 85, 30, 0.5);
+  --piece-w: drop-shadow(0 1.2px 0.6px rgba(0, 0, 0, 0.28));
+  --piece-b: drop-shadow(0 1.2px 0.6px rgba(0, 0, 0, 0.28));
+}
+/* Blue: lichess blue */
+:root[data-board="blue"], .bd-blue {
+  --sq-light: #dee3e6;
+  --sq-dark: #8ca2ad;
+  --last: rgba(240, 200, 80, 0.45);
+  --select: rgba(20, 85, 120, 0.45);
+  --mark: rgba(20, 60, 90, 0.35);
+  --piece-w: drop-shadow(0 1.2px 0.6px rgba(0, 0, 0, 0.28));
+  --piece-b: drop-shadow(0 1.2px 0.6px rgba(0, 0, 0, 0.28));
+}
+/* Deep blue: higher-contrast marine */
+:root[data-board="deep-blue"], .bd-deep-blue {
+  --sq-light: #eae9d2;
+  --sq-dark: #4b7399;
+  --last: rgba(240, 200, 80, 0.5);
+  --select: rgba(255, 214, 90, 0.7);
+  --mark: rgba(10, 40, 70, 0.35);
+  --piece-w: drop-shadow(0 1.2px 0.6px rgba(0, 0, 0, 0.28));
+  --piece-b: drop-shadow(0 1.2px 0.6px rgba(0, 0, 0, 0.28));
+}
+/* Purple: lichess purple */
+:root[data-board="purple"], .bd-purple {
+  --sq-light: #e1d0e5;
+  --sq-dark: #8f639e;
+  --last: rgba(240, 200, 80, 0.45);
+  --select: rgba(80, 40, 110, 0.45);
+  --mark: rgba(60, 20, 80, 0.35);
+  --piece-w: drop-shadow(0 1.2px 0.6px rgba(0, 0, 0, 0.28));
+  --piece-b: drop-shadow(0 1.2px 0.6px rgba(0, 0, 0, 0.28));
+}
+/* Slate: muted grey-blue */
+:root[data-board="slate"], .bd-slate {
+  --sq-light: #e6e8eb;
+  --sq-dark: #7b8794;
+  --last: rgba(240, 200, 80, 0.45);
+  --select: rgba(40, 70, 110, 0.4);
+  --mark: rgba(20, 30, 45, 0.3);
+  --piece-w: drop-shadow(0 1.2px 0.6px rgba(0, 0, 0, 0.28));
+  --piece-b: drop-shadow(0 1.2px 0.6px rgba(0, 0, 0, 0.28));
+}
+/* Graphite: neutral, low glare */
+:root[data-board="graphite"], .bd-graphite {
+  --sq-light: #b0b0b5;
+  --sq-dark: #747479;
+  --last: rgba(240, 190, 70, 0.45);
+  --select: rgba(255, 205, 90, 0.6);
+  --mark: rgba(0, 0, 0, 0.28);
+  --piece-w: drop-shadow(0 1.2px 0.6px rgba(0, 0, 0, 0.28));
+  --piece-b: drop-shadow(0 1.2px 0.6px rgba(0, 0, 0, 0.28));
+}
+/* Walnut: low-glare dark wood */
+:root[data-board="walnut"], .bd-walnut {
+  --sq-light: #c4a482;
+  --sq-dark: #6e472e;
+  --last: rgba(235, 180, 60, 0.45);
+  --select: rgba(255, 205, 90, 0.55);
+  --mark: rgba(30, 15, 5, 0.38);
+  --piece-w: drop-shadow(0 1.2px 0.6px rgba(0, 0, 0, 0.28));
+  --piece-b: url(#dk-black);
+}
+/* Forest: low-glare dark green */
+:root[data-board="forest"], .bd-forest {
+  --sq-light: #9db094;
+  --sq-dark: #4e6b47;
+  --last: rgba(235, 190, 60, 0.45);
+  --select: rgba(255, 215, 100, 0.55);
+  --mark: rgba(10, 25, 10, 0.38);
+  --piece-w: drop-shadow(0 1.2px 0.6px rgba(0, 0, 0, 0.28));
+  --piece-b: url(#dk-black);
+}
+/* Midnight: true-black OLED board, dark grey light squares, outline-only pieces
+   (white side in white lines, black side in red lines). */
+:root[data-board="midnight"], .bd-midnight {
+  --sq-light: #444444;      /* ~2.3:1 against black, so squares read on OLED screens */
+  --sq-dark: #000000;
+  --last: rgba(255, 176, 32, 0.3);
+  --select: rgba(255, 176, 32, 0.5);
+  --mark: rgba(255, 255, 255, 0.38);
+  --piece-w: none;
+  --piece-b: none;
+  --pc-w: #f2f2f2;
+  --pc-b: #ef7a68;
+  --coord: #9a9a9a;
+}
+/* Midnight: a faint edge on each light square so the tiles read as tiles on black. */
+:root[data-board="midnight"] .cm-chessboard.spruce .board .square.white {
+  stroke: rgba(255, 255, 255, 0.14);
+  stroke-width: 1px;
+}
+
+/* ---------- Base ---------- */
+* { box-sizing: border-box; }
+html, body {
+  margin: 0;
+  height: 100%;
+  background: var(--bg);
+  color: var(--ink);
+  font-family: var(--ui);
+  -webkit-tap-highlight-color: transparent;
+  -webkit-user-select: none;
+  user-select: none;
+  overscroll-behavior: none;
+  touch-action: manipulation;
+}
+body { overflow: hidden; }
+button { font: inherit; color: inherit; }
+:focus-visible { outline: 2px solid var(--brass); outline-offset: 2px; }
+
+/* ---------- App layout ---------- */
+/* Portrait: panel / board / panel / toolbar. The board size is set from JS
+   (--bs) as the largest square that fits; the panels soak up leftover height. */
+.app {
+  height: 100dvh;
+  display: grid;
+  grid-template-columns: 100%;
+  grid-template-rows: minmax(0, 1fr) var(--bs, 100vw) minmax(0, 1fr) auto;
+  grid-template-areas: "top" "board" "bottom" "tools";
+  padding: var(--sat) var(--sar) 0 var(--sal);
+}
+#panel-top { grid-area: top; }
+#panel-bottom { grid-area: bottom; }
+.board-area { grid-area: board; display: grid; place-items: center; min-height: 0; }
+.toolbar { grid-area: tools; }
+
+.board-frame {
+  position: relative;
+  width: var(--bs, 100vw);
+  height: var(--bs, 100vw);
+}
+#board { width: 100%; height: 100%; }
+
+/* Landscape: board on the left at full height, the panels and tools in a column. */
+.app.landscape {
+  grid-template-columns: var(--bs) minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr) auto minmax(0, 1fr);
+  grid-template-areas: "board top" "board tools" "board bottom";
+  padding: var(--sat) var(--sar) var(--sab) var(--sal);
+}
+.app.landscape .toolbar {
+  padding: 4px 8px;
+  border-top: 1px solid var(--line);
+  border-bottom: 1px solid var(--line);
+  background: transparent;
+}
+
+/* ---------- Player panels ---------- */
+.player {
+  display: flex;
+  flex-wrap: wrap;   /* single line, so align-content can push it toward the board */
+  align-items: center;
+  gap: 12px;
+  padding: 10px 12px;
+  min-height: 0;
+  overflow: hidden;
+  transition: transform 0.45s cubic-bezier(.2,.8,.2,1);
+}
+/* Panels hug the board; leftover height stays on the outer edge. */
+#panel-top { align-content: flex-end; }
+#panel-bottom { align-content: flex-start; }
+.app.table #panel-top { transform: rotate(180deg); align-content: flex-start; }
+.app.landscape #panel-top { align-content: flex-start; }
+.app.landscape #panel-bottom { align-content: flex-end; }
+.app.landscape.table #panel-top { transform: none; }
+
+.clock {
+  flex: none;
+  border: 1.5px solid var(--line);
+  background: var(--surface);
+  border-radius: var(--radius);
+  padding: 6px 14px;
+  min-width: 7.2ch;
+  font-family: var(--display);
+  font-weight: 600;
+  font-size: clamp(26px, 8.5vw, 46px);
+  line-height: 1.1;
+  font-variant-numeric: tabular-nums lining-nums;
+  letter-spacing: 0.01em;
+  color: var(--muted);
+  cursor: pointer;
+  transition: background-color .25s, color .25s, border-color .25s, box-shadow .25s;
+}
+.app.landscape .clock { font-size: clamp(26px, 4.2vw, 46px); }
+/* Active clock: filled brass in light mode, outlined (dark stays dark) in dark/OLED. */
+.player.active .clock {
+  background: var(--clock-on-bg, var(--brass));
+  border-color: var(--brass);
+  color: var(--clock-on-ink, var(--brass-ink));
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--brass) 28%, transparent);
+}
+.player.low .clock { color: var(--danger); }
+.player.active.low .clock {
+  background: var(--clock-low-bg, var(--danger));
+  border-color: var(--danger);
+  color: var(--clock-low-ink, #fff);
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--danger) 30%, transparent);
+}
+.player.flagged .clock { background: transparent; border-color: var(--danger); color: var(--danger); }
+.player.no-clock .clock { display: none; }
+.app.paused .player.active .clock { animation: blink 1.2s steps(2, start) infinite; }
+@keyframes blink { to { opacity: .45; } }
+
+.player-info { min-width: 0; flex: 1 1 0; display: grid; gap: 4px; }
+.player-line { display: flex; align-items: baseline; gap: 8px; min-width: 0; }
+.swatch {
+  flex: none;
+  width: 12px; height: 12px;
+  border-radius: 50%;
+  border: 1.5px solid var(--muted);
+  align-self: center;
+}
+.swatch.w { background: var(--swatch-w, #f4efe3); }
+.swatch.b { background: #1d1f1e; }
+.name {
+  font-family: var(--display);
+  font-weight: 600;
+  font-size: 19px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.score {
+  margin-left: auto;
+  font-family: var(--display);
+  font-weight: 600;
+  font-size: 19px;
+  font-variant-numeric: tabular-nums;
+  color: var(--muted);
+}
+.player.to-move .name::after {
+  content: "";
+  display: inline-block;
+  width: 7px; height: 7px;
+  margin-left: 8px;
+  border-radius: 50%;
+  background: var(--brass);
+  vertical-align: middle;
+}
+
+.captured {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  min-height: 24px;
+  row-gap: 0;
+}
+.captured svg { width: 26px; height: 26px; margin-right: -7px; }
+.captured .gap { width: 9px; }
+.captured .adv {
+  margin-left: 10px;
+  font-size: 14px;
+  font-weight: 650;
+  color: var(--muted);
+}
+
+/* ---------- Board theme for cm-chessboard ---------- */
+.cm-chessboard.spruce .board .square.white { fill: var(--sq-light); }
+.cm-chessboard.spruce .board .square.black { fill: var(--sq-dark); }
+.cm-chessboard.spruce.border-type-none .board .border { stroke-width: 0; fill: var(--sq-dark); }
+.cm-chessboard.spruce .coordinates .coordinate { font-weight: 700; font-family: var(--ui); }
+.cm-chessboard.spruce .coordinates .coordinate.white { fill: var(--coord, var(--sq-dark)); }
+.cm-chessboard.spruce .coordinates .coordinate.black { fill: var(--coord, var(--sq-light)); }
+
+.cm-chessboard .markers .marker.marker-last { fill: var(--last); opacity: 1; }
+.cm-chessboard .markers .marker.marker-square { fill: var(--select); opacity: 1; }
+.cm-chessboard .markers .marker.marker-dot { fill: var(--mark); opacity: 1; }
+.cm-chessboard .markers .marker.marker-bevel { fill: var(--mark); opacity: 1; }
+.cm-chessboard .markers .marker.marker-check { fill: var(--danger); opacity: 0.6; }
+/* Midnight: the black side is drawn in red lines, so check is a ring, not a filled disc. */
+:root[data-board="midnight"] .cm-chessboard .markers .marker.marker-check {
+  fill: color-mix(in srgb, var(--danger) 16%, transparent);
+  stroke: var(--danger);
+  stroke-width: 2.5px;
+  opacity: 1;
+}
+/* Every piece drawing (board, captured row, promotion picker, save thumbnails) is a
+   <use href="#wX"/"#bX"> into the sprite, so one rule per colour themes them all. */
+use[href^="#w"] { filter: var(--piece-w); color: var(--pc-w, #f2f2f2); }
+use[href^="#b"] { filter: var(--piece-b); color: var(--pc-b, #e06c5a); }
+/* (color only matters for the outline piece set, whose lines are drawn in currentColor) */
+svg.cm-chessboard .promotion-dialog-group .promotion-dialog { fill: var(--surface-2); fill-opacity: 0.95; stroke: var(--brass); }
+
+/* ---------- Board overlay (game over / paused) ---------- */
+.board-overlay {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  background: color-mix(in srgb, var(--bg) 45%, transparent);
+  backdrop-filter: blur(2px);
+  -webkit-backdrop-filter: blur(2px);
+  z-index: 5;
+  animation: fade .25s ease-out;
+}
+.board-overlay[hidden] { display: none; }
+.overlay-card {
+  width: min(84%, 340px);
+  background: var(--surface-2);
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  box-shadow: var(--shadow);
+  padding: 22px 22px 18px;
+  text-align: center;
+}
+.overlay-title { margin: 0; font-family: var(--display); font-weight: 600; font-size: 28px; line-height: 1.15; }
+.overlay-sub { margin: 6px 0 16px; color: var(--muted); font-size: 15px; }
+.overlay-actions { display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; }
+@keyframes fade { from { opacity: 0; } }
+
+/* ---------- Toolbar ---------- */
+.toolbar {
+  display: grid;
+  grid-template-columns: repeat(6, 1fr);
+  background: var(--surface);
+  border-top: 1px solid var(--line);
+  padding: 4px 4px calc(4px + var(--sab));
+}
+.toolbar button {
+  display: grid;
+  justify-items: center;
+  gap: 2px;
+  padding: 6px 0 4px;
+  background: none;
+  border: 0;
+  border-radius: 10px;
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--muted);
+  cursor: pointer;
+}
+.toolbar button:active { background: var(--surface-2); color: var(--ink); }
+.toolbar button:disabled { opacity: .35; }
+.toolbar svg {
+  width: 24px; height: 24px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.9;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.toolbar #btn-menu svg circle { fill: currentColor; stroke: none; }
+.toolbar svg .fill { fill: currentColor; }
+.toolbar .ico-play { display: none; }
+.app.paused .toolbar .ico-pause { display: none; }
+.app.paused .toolbar .ico-play { display: block; fill: currentColor; stroke: none; }
+.app.paused #btn-pause { color: var(--brass); }
+
+/* ---------- Buttons ---------- */
+.primary, .ghost {
+  border-radius: 12px;
+  padding: 12px 18px;
+  font-weight: 650;
+  font-size: 15px;
+  cursor: pointer;
+  border: 1.5px solid transparent;
+}
+.primary { background: var(--primary-bg, var(--brass)); color: var(--primary-ink, var(--brass-ink)); border-color: var(--brass); }
+.ghost { background: transparent; border-color: var(--line); color: var(--ink); }
+.icon-btn {
+  width: 40px; height: 40px;
+  border-radius: 50%;
+  border: 1px solid var(--line);
+  background: var(--surface);
+  cursor: pointer;
+  font-size: 16px;
+  flex: none;
+}
+
+/* ---------- Sheets (dialogs) ---------- */
+dialog.sheet {
+  width: min(100%, 560px);
+  max-width: 100%;
+  max-height: 88dvh;
+  margin: auto auto 0;
+  padding: 0;
+  border: 0;
+  border-radius: 22px 22px 0 0;
+  background: var(--surface-2);
+  color: var(--ink);
+  box-shadow: var(--shadow);
+}
+dialog.sheet[open] { animation: rise .28s cubic-bezier(.2,.8,.2,1); }
+dialog.sheet.small { margin: auto; border-radius: 20px; width: min(92%, 380px); }
+dialog::backdrop { background: rgba(8, 14, 13, 0.55); }
+@keyframes rise { from { transform: translateY(40px); opacity: 0; } }
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation: none !important; transition: none !important; }
+}
+
+.sheet-body { padding: 18px 18px calc(18px + var(--sab)); display: grid; gap: 12px; }
+.sheet-head { display: flex; align-items: center; justify-content: space-between; }
+.sheet h2 { margin: 0; font-family: var(--display); font-weight: 600; font-size: 26px; }
+.sheet h3 { margin: 8px 0 0; font-size: 14px; color: var(--muted); font-weight: 650; }
+
+.menu-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.menu-item {
+  text-align: left;
+  padding: 14px;
+  border-radius: 12px;
+  border: 1px solid var(--line);
+  background: var(--surface);
+  font-weight: 600;
+  cursor: pointer;
+}
+.menu-item:active { background: var(--bg); }
+.menu-item.danger { color: var(--danger); }
+.menu-item:disabled { opacity: .4; }
+
+.seg { display: grid; grid-template-columns: repeat(4, 1fr); background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 3px; }
+.seg button { border: 0; background: none; padding: 10px; border-radius: 9px; font-weight: 600; color: var(--muted); cursor: pointer; }
+.seg button[aria-checked="true"] { background: var(--brass); color: var(--brass-ink); }
+
+.switch-row { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 6px 2px; cursor: pointer; }
+.switch-row span { display: grid; gap: 2px; }
+.switch-row small { color: var(--muted); font-size: 13px; line-height: 1.35; }
+.switch-row input {
+  appearance: none;
+  -webkit-appearance: none;
+  flex: none;
+  width: 50px; height: 30px;
+  border-radius: 15px;
+  background: var(--line);
+  position: relative;
+  cursor: pointer;
+  transition: background .2s;
+  margin: 0;
+}
+.switch-row input::after {
+  content: "";
+  position: absolute;
+  top: 3px; left: 3px;
+  width: 24px; height: 24px;
+  border-radius: 50%;
+  background: var(--ink);
+  transition: transform .2s;
+}
+.switch-row input:checked { background: var(--brass); }
+.switch-row input:checked::after { transform: translateX(20px); background: var(--brass-ink); }
+
+/* New game */
+.names { display: grid; grid-template-columns: 1fr auto 1fr; gap: 8px; align-items: end; }
+.names label { display: grid; gap: 4px; font-size: 13px; color: var(--muted); font-weight: 600; }
+.names input {
+  width: 100%;
+  padding: 12px;
+  border-radius: 12px;
+  border: 1px solid var(--line);
+  background: var(--surface);
+  color: var(--ink);
+  font-size: 16px;
+  font-family: var(--display);
+  font-weight: 600;
+  -webkit-user-select: text;
+  user-select: text;
+}
+.names .icon-btn { margin-bottom: 4px; }
+.tc-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+.tc-grid button {
+  padding: 12px 4px;
+  border-radius: 12px;
+  border: 1px solid var(--line);
+  background: var(--surface);
+  cursor: pointer;
+  display: grid;
+  gap: 1px;
+}
+.tc-grid b { font-family: var(--display); font-weight: 600; font-size: 18px; }
+.tc-grid small { font-size: 11.5px; color: var(--muted); }
+.tc-grid button[aria-pressed="true"] { background: var(--brass); border-color: var(--brass); color: var(--brass-ink); }
+.tc-grid button[aria-pressed="true"] small { color: var(--brass-ink); }
+.hint { margin: 0; color: var(--muted); font-size: 13px; min-height: 1em; }
+
+/* Saves */
+.save-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; overflow: auto; max-height: 60dvh; }
+.save-item {
+  display: grid;
+  grid-template-columns: 64px 1fr auto;
+  gap: 12px;
+  align-items: center;
+  padding: 8px;
+  border-radius: 14px;
+  border: 1px solid var(--line);
+  background: var(--surface);
+}
+.save-item .mini { width: 64px; height: 64px; border-radius: 6px; overflow: hidden; }
+.save-item .meta { min-width: 0; display: grid; gap: 2px; }
+.save-item .meta b { font-family: var(--display); font-weight: 600; font-size: 16px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.save-item .meta small { color: var(--muted); font-size: 12.5px; }
+.save-item .acts { display: flex; gap: 6px; }
+.save-item .acts button { padding: 9px 12px; font-size: 14px; }
+.empty { color: var(--muted); margin: 0 0 8px; line-height: 1.45; }
+
+.confirm-text { margin: 4px 0 8px; font-size: 17px; line-height: 1.4; }
+.confirm-actions { display: flex; gap: 10px; justify-content: flex-end; }
+
+/* Toast */
+.toast {
+  position: fixed;
+  left: 50%;
+  bottom: calc(84px + var(--sab));
+  transform: translateX(-50%);
+  background: var(--surface-2);
+  color: var(--ink);
+  border: 1px solid var(--line);
+  padding: 10px 16px;
+  border-radius: 999px;
+  font-weight: 600;
+  font-size: 14px;
+  box-shadow: var(--shadow);
+  z-index: 50;
+  animation: fade .2s ease-out;
+  white-space: nowrap;
+}
+.toast[hidden] { display: none; }
+.no-coords .cm-chessboard .coordinates { display: none; }
+
+/* Landscape side column: stack clock and player info. */
+.app.landscape .player { flex-direction: column; flex-wrap: nowrap; align-items: stretch; gap: 8px; padding: 14px; }
+.app.landscape #panel-top { justify-content: flex-start; }
+.app.landscape #panel-bottom { justify-content: flex-end; }
+.app.landscape .player-info { flex: none; }
+.app.landscape .clock { width: 100%; font-size: clamp(30px, 5vw, 64px); }
+
+/* ---------- Theme picker ---------- */
+.tp-live svg { display: block; width: 100%; height: auto; border-radius: 10px; }
+.ap-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+.ap-card, .bd-card {
+  display: grid;
+  justify-items: center;
+  gap: 6px;
+  padding: 6px 4px 8px;
+  border: 0;
+  border-radius: 14px;
+  background: none;
+  cursor: pointer;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--muted);
+}
+.ap-card[aria-checked="true"], .bd-card[aria-checked="true"] { color: var(--ink); background: var(--surface); box-shadow: inset 0 0 0 2px var(--brass); }
+.ap-tile {
+  display: flex;
+  width: 100%;
+  height: 46px;
+  border-radius: 10px;
+  overflow: hidden;
+  border: 1px solid var(--line);
+}
+.ap-tile > span { flex: 1; display: grid; place-items: center; background: var(--bg); }
+/* A tiny mock panel in that appearance: surface bar with the accent dot. */
+.ap-tile i { width: 62%; height: 14px; border-radius: 7px; background: var(--surface-2); border: 1px solid var(--line); position: relative; }
+.ap-tile i::after { content: ""; position: absolute; right: 3px; top: 2px; width: 8px; height: 8px; border-radius: 50%; background: var(--brass); }
+.bd-grid { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; }
+.bd-card svg { display: block; width: 100%; max-width: 64px; height: auto; border-radius: 8px; }
