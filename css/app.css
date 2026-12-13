@@ -247,12 +247,12 @@ button { font: inherit; color: inherit; }
 
 /* ---------- App layout ---------- */
 /* Portrait: panel / board / panel / toolbar. The board size is set from JS
-   (--bs) as the largest square that fits; the panels soak up leftover height. */
+   (--bw × --bh) as the largest board that fits; the panels soak up leftover height. */
 .app {
   height: 100dvh;
   display: grid;
   grid-template-columns: 100%;
-  grid-template-rows: minmax(0, 1fr) var(--bs, 100vw) minmax(0, 1fr) auto;
+  grid-template-rows: minmax(0, 1fr) var(--bh, 100vw) minmax(0, 1fr) auto;
   grid-template-areas: "top" "board" "bottom" "tools";
   padding: var(--sat) var(--sar) 0 var(--sal);
 }
@@ -263,14 +263,14 @@ button { font: inherit; color: inherit; }
 
 .board-frame {
   position: relative;
-  width: var(--bs, 100vw);
-  height: var(--bs, 100vw);
+  width: var(--bw, 100vw);
+  height: var(--bh, 100vw);
 }
 #board { width: 100%; height: 100%; }
 
 /* Landscape: board on the left at full height, the panels and tools in a column. */
 .app.landscape {
-  grid-template-columns: var(--bs) minmax(0, 1fr);
+  grid-template-columns: var(--bw) minmax(0, 1fr);
   grid-template-rows: minmax(0, 1fr) auto minmax(0, 1fr);
   grid-template-areas: "board top" "board tools" "board bottom";
   padding: var(--sat) var(--sar) var(--sab) var(--sal);
@@ -349,6 +349,8 @@ button { font: inherit; color: inherit; }
 }
 .swatch.w { background: var(--swatch-w, #f4efe3); }
 .swatch.b { background: #1d1f1e; }
+.swatch.r { background: var(--c4-r); border-color: var(--c4-r-edge); }
+.swatch.y { background: var(--c4-y); border-color: var(--c4-y-edge); }
 .name {
   font-family: var(--display);
   font-weight: 600;
@@ -384,6 +386,15 @@ button { font: inherit; color: inherit; }
 }
 .captured svg { width: 26px; height: 26px; margin-right: -7px; }
 .captured .gap { width: 9px; }
+.captured .mini-disc { width: 22px; height: 22px; margin-right: -6px; overflow: visible; }
+.captured .count {
+  margin-left: 12px;
+  font-family: var(--display);
+  font-weight: 600;
+  font-size: 17px;
+  font-variant-numeric: tabular-nums;
+  color: var(--muted);
+}
 .captured .adv {
   margin-left: 10px;
   font-size: 14px;
@@ -448,7 +459,7 @@ svg.cm-chessboard .promotion-dialog-group .promotion-dialog { fill: var(--surfac
 /* ---------- Toolbar ---------- */
 .toolbar {
   display: grid;
-  grid-template-columns: repeat(6, 1fr);
+  grid-template-columns: repeat(7, 1fr);
   background: var(--surface);
   border-top: 1px solid var(--line);
   padding: 4px 4px calc(4px + var(--sab));
@@ -461,7 +472,7 @@ svg.cm-chessboard .promotion-dialog-group .promotion-dialog { fill: var(--surfac
   background: none;
   border: 0;
   border-radius: 10px;
-  font-size: 11.5px;
+  font-size: 11px;
   font-weight: 600;
   color: var(--muted);
   cursor: pointer;
@@ -477,7 +488,7 @@ svg.cm-chessboard .promotion-dialog-group .promotion-dialog { fill: var(--surfac
   stroke-linejoin: round;
 }
 .toolbar #btn-menu svg circle { fill: currentColor; stroke: none; }
-.toolbar svg .fill { fill: currentColor; }
+.toolbar svg .fill, .hub-head svg .fill { fill: currentColor; }
 .toolbar .ico-play { display: none; }
 .app.paused .toolbar .ico-pause { display: none; }
 .app.paused .toolbar .ico-play { display: block; fill: currentColor; stroke: none; }
@@ -658,6 +669,118 @@ dialog::backdrop { background: rgba(8, 14, 13, 0.55); }
 .app.landscape #panel-bottom { justify-content: flex-end; }
 .app.landscape .player-info { flex: none; }
 .app.landscape .clock { width: 100%; font-size: clamp(30px, 5vw, 64px); }
+
+/* ---------- Views ---------- */
+html[data-view="game"] .hub, html:not([data-view="game"]) .app { display: none; }
+html[data-view="hub"] body { overflow: auto; }
+
+/* ---------- Game picker ---------- */
+.hub {
+  min-height: 100dvh;
+  max-width: 1180px;
+  margin: 0 auto;
+  padding: calc(var(--sat) + 14px) calc(var(--sar) + 10px) calc(var(--sab) + 18px) calc(var(--sal) + 10px);
+}
+.hub-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 0 4px; }
+.hub-head h1 { margin: 0; font-family: var(--display); font-weight: 600; font-size: clamp(30px, 8vw, 44px); line-height: 1.05; }
+.hub-head .icon-btn { width: 44px; height: 44px; display: grid; place-items: center; color: var(--muted); }
+.hub-head svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.9; }
+.hub-sub { margin: 6px 4px 16px; color: var(--muted); font-size: 15px; }
+.hub-grid { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+@media (min-width: 720px) { .hub-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; } }
+.game-card {
+  display: grid;
+  gap: 10px;
+  padding: 8px 8px 12px;
+  border-radius: 18px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  color: inherit;
+  text-decoration: none;
+  transition: transform .15s ease-out;
+}
+.game-card:active { transform: scale(0.98); }
+.game-card .thumb { display: grid; place-items: center; aspect-ratio: 1; border-radius: 11px; overflow: hidden; }
+.game-card .thumb svg { display: block; width: 100%; height: auto; }
+.g-text { display: grid; gap: 3px; padding: 0 4px; min-width: 0; }
+.g-title { font-family: var(--display); font-weight: 600; font-size: 21px; line-height: 1.15; }
+.g-status, .g-score { color: var(--muted); font-size: 13px; line-height: 1.35; }
+.g-score { font-variant-numeric: tabular-nums; }
+.g-score[hidden] { display: none; }
+:root[data-theme="oled"] .game-card { background: #000; }
+
+/* ---------- Boards drawn by the app (checkers, reversi, Connect Four) ---------- */
+#board > .grid-board { display: block; width: 100%; height: 100%; touch-action: none; }
+.grid-board .sq.light { fill: var(--sq-light); }
+.grid-board .sq.dark { fill: var(--sq-dark); }
+.grid-board .sq.plain, .felt { fill: var(--sq-dark); }
+:root[data-board="midnight"] .grid-board .sq.light { stroke: rgba(255, 255, 255, 0.14); stroke-width: 1.5px; }
+.grid-board .coord { font-family: var(--ui); font-weight: 700; font-size: 21px; pointer-events: none; }
+.grid-board .coord.on-dark, .grid-board .coord.on-plain { fill: var(--coord, var(--sq-light)); }
+.grid-board .coord.on-light { fill: var(--coord, var(--sq-dark)); }
+.grid-board .mk-last { fill: var(--last); }
+.grid-board .mk-select { fill: var(--select); }
+.grid-board .mk-dot { fill: var(--mark); }
+.grid-board .mk-ring { fill: none; stroke: var(--brass); stroke-width: 6; }
+.mk-lastdot { fill: #fff; stroke: rgba(0, 0, 0, 0.55); stroke-width: 3; }
+:root[data-board="midnight"] .mk-lastdot { fill: var(--brass); stroke: none; }
+.grid-board .pc { transform-box: fill-box; transform-origin: center; }
+.grid-board .ghost { pointer-events: none; }
+
+/* Discs. Flat ivory/charcoal (and red/yellow) on the colour boards; on Midnight they are
+   drawn as outlines like the chess pieces: white lines for White, red for Black. */
+:root {
+  --disc-w: #f3efe4; --disc-w-edge: rgba(0, 0, 0, 0.42); --disc-w-ring: rgba(0, 0, 0, 0.13);
+  --disc-b: #2a2a2a; --disc-b-edge: rgba(0, 0, 0, 0.6); --disc-b-ring: rgba(255, 255, 255, 0.13);
+  --crown-w: #b8862b; --crown-b: #d6a84e;
+  --c4-r: #d8433b; --c4-r-edge: #9c2a23; --c4-y: #f2c230; --c4-y-edge: #b58a14;
+  --disc-edge-w: 2.5;
+}
+.pc .disc { stroke-width: var(--disc-edge-w); }
+.pc .ring { fill: none; stroke-width: 3; }
+.pc .crown { stroke-width: 3; stroke-linejoin: round; }
+.pc.w .disc { fill: var(--disc-w); stroke: var(--disc-w-edge); }
+.pc.w .ring { stroke: var(--disc-w-ring); }
+.pc.w .crown { fill: var(--crown-w); stroke: rgba(0, 0, 0, 0.35); }
+.pc.b .disc { fill: var(--disc-b); stroke: var(--disc-b-edge); }
+.pc.b .ring { stroke: var(--disc-b-ring); }
+.pc.b .crown { fill: var(--crown-b); stroke: rgba(0, 0, 0, 0.5); }
+.pc.r .disc { fill: var(--c4-r); stroke: var(--c4-r-edge); }
+.pc.r .ring { stroke: rgba(0, 0, 0, 0.16); }
+.pc.y .disc { fill: var(--c4-y); stroke: var(--c4-y-edge); }
+.pc.y .ring { stroke: rgba(0, 0, 0, 0.13); }
+.grid-board .pc.w, .mini .pc.w { filter: var(--piece-w); }
+.grid-board .pc.b, .mini .pc.b { filter: var(--piece-b); }
+
+:root[data-board="midnight"], .bd-midnight {
+  --disc-w: #000; --disc-w-edge: var(--pc-w); --disc-w-ring: color-mix(in srgb, var(--pc-w) 45%, transparent);
+  --disc-b: #000; --disc-b-edge: var(--pc-b); --disc-b-ring: color-mix(in srgb, var(--pc-b) 45%, transparent);
+  --c4-r: #000; --c4-r-edge: #ef7a68; --c4-y: #000; --c4-y-edge: #ffb020;
+  --disc-edge-w: 5;
+}
+:root[data-board="midnight"] .pc .crown { fill: none; stroke-width: 4; }
+:root[data-board="midnight"] .pc.w .crown { stroke: var(--pc-w); }
+:root[data-board="midnight"] .pc.b .crown { stroke: var(--pc-b); }
+:root[data-board="midnight"] .pc.r .ring { stroke: color-mix(in srgb, #ef7a68 45%, transparent); }
+:root[data-board="midnight"] .pc.y .ring { stroke: color-mix(in srgb, #ffb020 45%, transparent); }
+:root[data-board="midnight"] .swatch.r, :root[data-board="midnight"] .swatch.y { border-width: 2.5px; }
+
+/* Reversi: one-colour board with grid lines and the four marker dots. */
+.reversi .grid { stroke: rgba(0, 0, 0, 0.35); stroke-width: 2.5; fill: none; }
+.reversi .star { fill: rgba(0, 0, 0, 0.45); }
+:root[data-board="midnight"] .reversi .grid { stroke: #444; }
+:root[data-board="midnight"] .reversi .star { fill: #666; }
+.mini.reversi .grid { stroke-width: 1.2; }
+
+/* Connect Four: discs sit behind a rack with holes cut out. */
+.c4 .back { fill: var(--sq-light); }
+.c4 .frame { fill: var(--sq-dark); }
+.c4 .hole-ring { fill: none; stroke: rgba(0, 0, 0, 0.2); stroke-width: 3; }
+.c4 .win-line { stroke: var(--brass); stroke-width: 12; stroke-linecap: round; opacity: 0.9; }
+.c4 .win-ring { fill: none; stroke: var(--brass); stroke-width: 6; }
+:root[data-board="midnight"] .c4 .back, :root[data-board="midnight"] .c4 .frame { fill: #000; }
+:root[data-board="midnight"] .c4 .hole-ring { stroke: #444; }
+.app[data-game="connect4"] .board-frame { border-radius: 14px; }
 
 /* ---------- Theme picker ---------- */
 .tp-live svg { display: block; width: 100%; height: auto; border-radius: 10px; }

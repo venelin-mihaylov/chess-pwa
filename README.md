@@ -1,13 +1,18 @@
-# Chess Table
+# Table Games
 
-Two-player (hot-seat) chess for one phone or tablet. It's a PWA, so it works fully offline once installed.
+Two-player (hot-seat) board games for one phone or tablet: chess, checkers, reversi and Connect Four. It's a PWA, so it
+works fully offline once installed. The start screen is a game picker; every game shares the same clocks, undo, snapshots,
+score, themes and face-to-face mode, and keeps its own saves and score.
 
 Built on:
-- [chess.js](https://github.com/jhlywa/chess.js) 1.4.0 (BSD-2): rules, legal moves, check/mate/draw detection, PGN
-- [cm-chessboard](https://github.com/shaack/cm-chessboard) 8.15.8 (MIT): SVG board, touch input (tap or drag), move markers, promotion dialog, piece rotation
+- [chess.js](https://github.com/jhlywa/chess.js) 1.4.0 (BSD-2): chess rules, legal moves, check/mate/draw detection, PGN
+- [cm-chessboard](https://github.com/shaack/cm-chessboard) 8.15.8 (MIT): chess board, touch input (tap or drag), move markers, promotion dialog, piece rotation
+- [rapid-draughts](https://github.com/loks0n/rapid-draughts) 1.0.6 (MIT): checkers rules (English draughts, WCDF ruleset)
 - Staunty piece set from lichess (CC BY-NC-SA 4.0, so non-commercial use only)
 - Outline pieces on the Midnight board: lichess cburnett set (Colin M.L. Burnett, GPLv2+) redrawn as line art
 - Fraunces font (SIL OFL)
+
+Reversi and Connect Four rules are small and written here (`js/games/`), with tests: `node tools/test-rules.mjs`.
 
 Sounds are synthesized with Web Audio, so there are no audio files.
 
@@ -24,6 +29,12 @@ for example GitHub Pages, Netlify Drop or Cloudflare Pages. Open it on the phone
 - iPhone / Safari: Share, then "Add to Home Screen"
 
 After that it starts from the home screen with no network.
+
+## Layout
+
+- `js/main.js` picks the game from `?game=` (`chess`, `checkers`, `reversi`, `connect4`) or shows the picker (`js/hub.js`).
+- `js/shell.js` is the frame every game plays in; the contract a game module follows is described at its top.
+- `js/games/*.js` hold one game each; `js/grid-board.js` is the SVG board the non-chess games draw on.
 
 ## After changing any file
 
