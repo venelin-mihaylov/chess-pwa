@@ -1,9 +1,10 @@
 // Moles: turn-based artillery for two teams of moles on destructible maps.
 // Walk, jump, pick a weapon, drag to aim, let go to fire. Retreat before it goes off.
 // Crates drop between turns; mines lie in wait; late in the game the water rises.
-import {$, load, store} from "../common.js"
+import {$, load, store, toast} from "../common.js"
 import {applyTheme, setupThemePicker, onThemeChange, appearanceMode, gamePrefs, savePrefs} from "../theme.js"
-import {play, unlockAudio} from "../sounds.js"
+import {play as playSound, unlockAudio} from "../sounds.js"
+import {setupLink} from "../netplay.js"
 import {setupArena} from "../arena.js"
 import {H, M, MAPS, mapInfo, generate, carve, isSolid, solidMat, standSpots, pickSpots, startPositions, rng, MIN_W, MAX_W} from "./moles/terrain.js"
 import {palette, paintTerrain, paintBackground, makeClouds, drawClouds, drawLiquid, drawFalls, drawAmbient, debrisColor} from "./moles/paint.js"
@@ -38,6 +39,8 @@ const LINES = {
   hurry: ["Hurry up!", "Any day now"],
 }
 const pick = a => a[Math.floor(Math.random() * a.length)]
+const r1 = v => Math.round(v * 10) / 10
+const r2 = v => Math.round(v * 100) / 100
 
 /* ---------- Picker thumbnail & theme preview ---------- */
 
@@ -117,6 +120,21 @@ function run() {
   let view = {s: 1, ox: 0, oy: 0, dpr: 1}
   let last = performance.now()
   let teamColors = {}
+  // Two phones: the phone whose team is playing runs the game and streams it; the other watches.
+  let link = null
+  let linked = false
+  let myTeam = "a"
+  let remoteAim = null   // the playing phone's aim, for the watching phone to draw
+  let netSounds = []
+  let sentCraters = 0
+  let lastSent = 0
+  let controlsKey = ""
+  const driving = () => !linked || (g && g.turn === myTeam)
+  // Every sound goes through here, so the playing phone can pass it on.
+  function play(name, arg) {
+    playSound(name, arg)
+    if (linked && driving()) netSounds.push(arg === undefined ? [name] : [name, arg])
+  }
   let pageBg = "#000"
 
   const bg = document.createElement("canvas")
@@ -302,6 +320,7 @@ function run() {
     play("turn")
     snapshot = serialize()
     save()
+    if (linked && !first && g.turn !== myTeam) handOver()
     updateControls()
   }
 
@@ -387,9 +406,13 @@ function run() {
     }
     snapshot = serialize()
     save()
+    if (linked) {
+      sendState()
+      link.send({t: "mo-end", snap: snapshot, score: match.score})
+    }
     updateControls()
     setTimeout(() => {
-      play("end")
+      playSound("end")
       showCard()
     }, 1400)
   }
@@ -1100,13 +1123,15 @@ function run() {
     last = now
     if (g && !paused && !card.shown) {
       clock += dt
-      if (g.phase !== "over" || shots.length || fx.length) tick(dt)
+      if (!driving()) watchTick(dt)
+      else if (g.phase !== "over" || shots.length || fx.length) tick(dt)
       for (const f of fx) stepFx(f, dt)
       fx = fx.filter(f => f.life < f.max)
       if (fx.length > 700) fx.splice(0, fx.length - 700)
       floats = floats.filter(f => clock - f.t0 < (f.big ? 3 : 1.5))
       shake *= Math.pow(0.02, dt)
     }
+    if (linked && g && driving() && !paused && now - lastSent > 50) sendState()
     draw(now / 1000, paused ? 0 : dt)
     requestAnimationFrame(frame)
   }
@@ -1155,7 +1180,7 @@ function run() {
     for (const c of g.crates) drawCrate(ctx, c, P.night, ct)
     for (const mn of g.mines) drawMine(ctx, mn, P.night, ct)
     const act = activeMole()
-    const aimInfo = aim && act ? aimVector(aim.x, aim.y) : null
+    const aimInfo = !act ? null : driving() ? (aim ? aimVector(aim.x, aim.y) : null) : remoteAim && remoteAim.info
     const w = weapon(g.weapon[g.turn])
     for (const m of g.moles) {
       if (m.dead || m === act) continue
@@ -1317,15 +1342,16 @@ function run() {
   function drawAim(ctx, m, a, w, px, t) {
     const c = centre(m)
     const tc = teamColors[m.team]
-    if (w.aim === "target" && aim) {
-      crosshair(ctx, aim.x, aim.y, 14 * px, tc.fill, px)
+    const pt = driving() ? aim : remoteAim
+    if (w.aim === "target" && pt) {
+      crosshair(ctx, pt.x, pt.y, 14 * px, tc.fill, px)
       if (w.id === "airstrike") {
         ctx.setLineDash([6 * px, 6 * px])
         ctx.strokeStyle = tc.fill
         ctx.lineWidth = 2 * px
         ctx.beginPath()
-        ctx.moveTo(aim.x, 0)
-        ctx.lineTo(aim.x, aim.y)
+        ctx.moveTo(pt.x, 0)
+        ctx.lineTo(pt.x, pt.y)
         ctx.stroke()
         ctx.setLineDash([])
       }
@@ -1493,13 +1519,14 @@ function run() {
     return {x: ((cx - r.left) * view.dpr - view.ox) / view.s, y: ((cy - r.top) * view.dpr - view.oy) / view.s}
   }
 
-  const canAim = () => g && g.phase === "aim" && !paused && !card.shown && menu.hidden && activeMole() && !(g.shotsLeft && clock < g.shotReadyAt)
+  const canAim = () => g && driving() && g.phase === "aim" && !paused && !card.shown && menu.hidden && activeMole() && !(g.shotsLeft && clock < g.shotReadyAt)
 
   canvas.addEventListener("pointerdown", e => {
     unlockAudio()
     if (!g || paused || card.shown) return
     if (!menu.hidden) { closeMenu(); return }
     // Tap during the retreat to set off your hedgehog early.
+    if (!driving()) return
     if (g.phase === "retreat" || g.phase === "settle") {
       const hog = shots.find(s => s.kind === "hedgehog" && s.from === g.active)
       if (hog) { hog.fuse = 0; return }
@@ -1548,6 +1575,7 @@ function run() {
     const stop = () => { if (walking === dir) walking = 0 }
     el.addEventListener("pointerdown", e => {
       unlockAudio()
+      if (!driving()) return
       walking = dir
       el.setPointerCapture?.(e.pointerId)
       e.preventDefault()
@@ -1560,7 +1588,7 @@ function run() {
   hold($("#mo-right"), 1)
   // Tap to hop forward; tap again quickly for a high backflip.
   function jump() {
-    if (!g) return
+    if (!g || !driving()) return
     unlockAudio()
     const m = activeMole()
     if (!m || !(g.phase === "aim" || g.phase === "retreat") || g.shotsLeft) return
@@ -1587,7 +1615,7 @@ function run() {
   /* ---------- Weapon menu ---------- */
 
   function openMenu() {
-    if (!g || g.phase !== "aim" || g.shotsLeft) return
+    if (!g || !driving() || g.phase !== "aim" || g.shotsLeft) return
     const team = g.turn
     const grid = menu.querySelector(".mo-grid")
     grid.innerHTML = ""
@@ -1632,19 +1660,20 @@ function run() {
 
   function updateControls() {
     if (!g) return
-    const can = g.phase === "aim" || g.phase === "retreat"
+    const watching = !driving()
+    const can = !watching && (g.phase === "aim" || g.phase === "retreat")
     $("#mo-left").disabled = !can
     $("#mo-right").disabled = !can
     $("#mo-jump").disabled = !can
     const w = weapon(g.weapon[g.turn])
     const a = g.ammo[g.turn][w.id]
     const btn = $("#mo-weapon")
-    btn.disabled = g.phase !== "aim" || !!g.shotsLeft
+    btn.disabled = watching || g.phase !== "aim" || !!g.shotsLeft
     btn.innerHTML = `${icon(w.id)}<span class="mo-wname"></span>${a === -1 ? "" : `<span class="mo-count">${a}</span>`}`
     btn.querySelector(".mo-wname").textContent = w.fuse ? `${w.name} · ${g.fuse[g.turn]}s` : w.name
     controls.dataset.team = g.turn
     const hint = $("#mo-hint")
-    hint.textContent = g.phase === "over" ? "" : g.phase === "aim" ? (g.shotsLeft ? "One more shot. Drag to aim." : HINTS[w.aim] || "") : g.phase === "retreat" ? (shots.some(s => s.kind === "hedgehog") ? "Run! Tap the map to set off the hedgehog." : "Run for cover!") : ""
+    hint.textContent = g.phase === "over" ? "" : watching ? `${nameOf(g.turn)} is playing on the other phone` : g.phase === "aim" ? (g.shotsLeft ? "One more shot. Drag to aim." : HINTS[w.aim] || "") : g.phase === "retreat" ? (shots.some(s => s.kind === "hedgehog") ? "Run! Tap the map to set off the hedgehog." : "Run for cover!") : ""
     if (!menu.hidden && g.phase !== "aim") closeMenu()
   }
 
@@ -1654,7 +1683,7 @@ function run() {
       else setPaused(!paused)
       return
     }
-    if (!g || paused || card.shown) return
+    if (!g || paused || card.shown || !driving()) return
     if (e.key === "ArrowLeft") walking = -1
     if (e.key === "ArrowRight") walking = 1
     if (e.key === "Enter" || e.key === " ") { e.preventDefault(); jump() }
@@ -1673,13 +1702,16 @@ function run() {
       card.hide()
       paused = false
       last = performance.now()
+      if (linked) sendSync("new")
     },
     onResetMatch() {
       match.score = [0, 0]
       store(KEY.match, match)
+      if (linked) link.send({t: "mo-score", score: match.score})
       showCard()
     },
     save,
+    gamesButton: true,
   })
 
   function renderMaps() {
@@ -1719,8 +1751,9 @@ function run() {
     }
   }
 
-  function setPaused(p, reason = "paused") {
+  function setPaused(p, reason = "paused", fromNet = false) {
     if (g && g.result && !p) return
+    if (linked && !fromNet && paused !== p) link.send({t: "mo-pause", p})
     paused = p
     pauseReason = reason
     aim = null
@@ -1743,6 +1776,269 @@ function run() {
     if (document.hidden && !paused && g && !g.result) setPaused(true)
     save()
   })
+
+  /* ---------- Two phones ---------- */
+
+  // The playing phone sends what the other needs to draw the turn about 20 times a second:
+  // positions, new craters, new particles and floating text, sounds and its aim. When the
+  // turn passes, it sends the turn-start snapshot and the other phone carries on from it.
+  function sendState() {
+    lastSent = performance.now()
+    const fresh = list => list.filter(f => !f.n).map(f => {
+      f.n = 1
+      return f
+    })
+    const newFx = fresh(fx).map(({n, ...f}) => f)
+    const newFloats = fresh(floats).map(({x, y, text, color, t0, big}) => [r1(x), r1(y), text, color, r2(clock - t0), big ? 1 : 0])
+    const craters = g.craters.slice(sentCraters)
+    const from = sentCraters
+    sentCraters = g.craters.length
+    const act = activeMole()
+    link.send({
+      t: "mo",
+      g: {turn: g.turn, active: g.active, phase: g.phase, timer: r2(g.timer), retreat: r2(g.retreat), wind: g.wind, liquid: r1(g.liquid), liquidTarget: g.liquidTarget, weapon: g.weapon, fuse: g.fuse, shotsLeft: g.shotsLeft, turnNo: g.turnNo, ammo: g.ammo},
+      m: g.moles.map(m => [r1(m.x), r1(m.y), Math.round(m.hp), m.face, m.dead ? 1 : 0, m.air ? 1 : 0, m.walkT > 0 ? 1 : 0, r2(m.squash || 0), r2(Math.max(0, (m.hurtT || 0) - clock)), m.talk && m.talk.until > clock ? [m.talk.text, r2(m.talk.until - clock)] : 0, m.dying ? 1 : 0]),
+      s: shots.map(x => [x.kind, r1(x.x), r1(x.y), r1(x.vx), r1(x.vy), r2(x.spin || 0), x.dir || 0, x.fuse == null ? null : r2(x.fuse), x.air ? 1 : 0]),
+      mi: g.mines.map(x => [r1(x.x), r1(x.y), r2(Math.max(0, (x.armAt || 0) - clock)), x.trigger == null ? -1 : r2(Math.max(0, x.trigger - clock))]),
+      cr: g.crates.map(x => [r1(x.x), r1(x.y), x.kind, x.item, x.chute ? 1 : 0]),
+      gr: g.graves.map(x => [r1(x.x), r1(x.y), x.team]),
+      k: craters.length ? [from, craters] : 0,
+      fx: newFx.length ? newFx : 0,
+      fl: newFloats.length ? newFloats : 0,
+      snd: netSounds.length ? netSounds : 0,
+      sh: r1(shake),
+      a: act && aim && g.phase === "aim" ? {x: r1(aim.x), y: r1(aim.y), info: aimVector(aim.x, aim.y)} : null,
+    })
+    netSounds = []
+  }
+
+  // Ease drawn positions toward the latest ones, so 20 updates a second look smooth.
+  const ease = (o, dt) => {
+    if (o.tx == null) return
+    const k = Math.min(1, dt * 16)
+    o.x += (o.tx - o.x) * k
+    o.y += (o.ty - o.y) * k
+  }
+  const aimAt = (o, x, y) => {
+    if (o.tx == null || Math.hypot(x - o.x, y - o.y) > 160) { o.x = x; o.y = y }
+    o.tx = x
+    o.ty = y
+  }
+
+  function onStream(d) {
+    if (!g || driving()) return
+    Object.assign(g, d.g)
+    T.liquid = g.liquid
+    if (d.k) {
+      const [from, list] = d.k
+      list.forEach((c, i) => {
+        if (from + i < g.craters.length) return
+        g.craters.push(c)
+        repaint(carve(T, c[0], c[1], c[2]))
+      })
+      sentCraters = g.craters.length
+    }
+    d.m.forEach((v, i) => {
+      const m = g.moles[i]
+      if (!m) return
+      const [x, y, hp, face, dead, air, walk, squash, hurtIn, talk, dying] = v
+      aimAt(m, x, y)
+      m.hp = hp
+      m.face = face
+      m.dead = !!dead
+      m.air = !!air
+      m.walking = !!walk
+      m.squash = squash
+      m.hurtT = hurtIn ? clock + hurtIn : 0
+      m.talk = talk ? {text: talk[0], until: clock + talk[1]} : m.talk && m.talk.until > clock + 0.3 ? {...m.talk, until: clock + 0.3} : null
+      m.dying = !!dying
+    })
+    shots = d.s.map(([kind, x, y, vx, vy, spin, dir, fuse, air]) => ({kind, x, y, vx, vy, spin, dir, fuse, air: !!air, age: 1}))
+    const things = (old, list, make) => list.map((v, i) => {
+      const o = old[i] && old.length === list.length ? old[i] : make(v)
+      Object.assign(o, make(v), {x: o.x, y: o.y})
+      aimAt(o, v[0], v[1])
+      return o
+    })
+    g.mines = things(g.mines, d.mi, ([x, y, arm, trig]) => ({x, y, armAt: clock + arm, trigger: trig < 0 ? null : clock + trig}))
+    g.crates = things(g.crates, d.cr, ([x, y, kind, item, chute]) => ({x, y, kind, item, chute: !!chute}))
+    g.graves = things(g.graves, d.gr, ([x, y, team]) => ({x, y, team}))
+    if (d.fx) for (const f of d.fx) fx.push({...f, n: 1})
+    if (d.fl) for (const [x, y, text, color, age, big] of d.fl) floats.push({x, y, text, color, t0: clock - age, big: !!big, n: 1})
+    if (d.snd) for (const [name, arg] of d.snd) playSound(name, arg)
+    shake = Math.max(shake, d.sh || 0)
+    remoteAim = d.a
+    const key = [g.turn, g.phase, g.weapon[g.turn], g.fuse[g.turn], g.shotsLeft, JSON.stringify(g.ammo[g.turn])].join("|")
+    if (key !== controlsKey) {
+      controlsKey = key
+      updateControls()
+    }
+  }
+
+  function watchTick(dt) {
+    for (const m of g.moles) {
+      ease(m, dt)
+      m.walkT = m.walking ? (m.walkT || 0) + dt : 0
+    }
+    for (const o of [...g.mines, ...g.crates, ...g.graves]) ease(o, dt)
+    for (const x of shots) {
+      if (x.kind === "hedgehog" && !x.air) {
+        x.x += x.dir * 85 * dt
+        continue
+      }
+      x.vy += GRAV * dt
+      x.x += x.vx * dt
+      x.y += x.vy * dt
+      if (x.spin != null) x.spin += x.vx * dt * 0.05
+    }
+  }
+
+  // This phone's team is up next: carry on from the snapshot the other phone just made.
+  function takeOver(d) {
+    for (let i = g.craters.length; i < d.craters.length; i++) {
+      const c = d.craters[i]
+      g.craters.push(c)
+      repaint(carve(T, c[0], c[1], c[2]))
+    }
+    sentCraters = g.craters.length
+    for (const k of ["turn", "next", "active", "wind", "turnNo", "ammo", "weapon", "fuse", "liquid", "result"]) g[k] = d[k]
+    const byId = new Map(g.moles.map(m => [m.id, m]))
+    for (const dm of d.moles) {
+      const m = byId.get(dm.id)
+      if (!m) continue
+      Object.assign(m, {x: dm.x, y: dm.y, hp: dm.hp, face: dm.face, dead: dm.dead, vx: 0, vy: 0, air: !dm.dead, tx: null, ty: null, walking: false, dying: false})
+    }
+    const settle = x => ({...x, vx: 0, vy: 0, air: true})
+    g.mines = d.mines.map(x => settle({...x, armAt: 0, trigger: null}))
+    g.crates = d.crates.map(x => settle({...x, chute: false}))
+    g.graves = d.graves.map(settle)
+    shots = []
+    later = []
+    remoteAim = null
+    g.phase = "aim"
+    g.timer = TURN_SECONDS
+    g.retreat = 0
+    g.shotsLeft = 0
+    g.hurried = false
+    g.dealt = {hit: 0, friendly: false, self: false, kills: 0}
+    g.liquidTarget = g.liquid
+    T.liquid = g.liquid
+    aim = null
+    walking = 0
+    jumpQueued = null
+    snapshot = JSON.stringify(d)
+    save()
+    updateControls()
+  }
+
+  function handOver() {
+    sendState()
+    link.send({t: "mo-turn", snap: snapshot})
+    walking = 0
+    aim = null
+  }
+
+  // Both phones start from the same snapshot: on connecting, and after a new game.
+  function sendSync(why) {
+    sentCraters = g.craters.length
+    link.send({t: "mo-sync", snap: snapshot, names: match.names, score: match.score, why})
+  }
+
+  const isName = n => typeof n === "string" && n.length <= 40
+  const isScore = x => typeof x === "number" && Number.isFinite(x) && x >= 0 && x < 1e6
+  const goodScore = s => Array.isArray(s) && s.length === 2 && s.every(isScore)
+  const parseSnap = text => {
+    const d = JSON.parse(text)
+    if (!d || d.v !== 1 || !Array.isArray(d.moles) || !MAPS.some(m => m.id === d.map)) throw new Error("bad snapshot")
+    return d
+  }
+
+  function onNet(m) {
+    try {
+      if (m.t === "mo") onStream(m)
+      else if (m.t === "mo-turn") takeOver(parseSnap(m.snap))
+      else if (m.t === "mo-sync") {
+        const d = parseSnap(m.snap)
+        if (Array.isArray(m.names) && m.names.length === 2 && m.names.every(isName)) match.names = [...m.names]
+        if (goodScore(m.score)) match.score = [...m.score]
+        store(KEY.match, match)
+        restore(d)
+        sentCraters = g.craters.length
+        paused = false
+        last = performance.now()
+        if (g.result) showCard()
+        else card.hide()
+        if (m.why === "new") toast(`${nameOf(myTeam === "a" ? "b" : "a")} started a new game`)
+        else toast(`Connected. You play ${nameOf(myTeam)}.`)
+      } else if (m.t === "mo-end") {
+        const d = parseSnap(m.snap)
+        if (goodScore(m.score)) match.score = [...m.score]
+        store(KEY.match, match)
+        g.result = d.result
+        g.phase = "over"
+        snapshot = m.snap
+        save()
+        updateControls()
+        setTimeout(() => {
+          playSound("end")
+          showCard()
+        }, 1400)
+      } else if (m.t === "mo-pause") setPaused(!!m.p, "paused", true)
+      else if (m.t === "mo-score" && goodScore(m.score)) {
+        match.score = [...m.score]
+        store(KEY.match, match)
+        if (card.shown) showCard()
+      }
+    } catch (e) {
+      console.warn("moles: bad message", e)
+    }
+  }
+
+  function setupTwoPhones() {
+    const btn = $("#ar-link")
+    btn.hidden = false
+    const label = () => { btn.textContent = linked ? "Disconnect phone" : "Two phones" }
+    label()
+    link = setupLink({
+      game: "moles",
+      onOpen(role) {
+        linked = true
+        myTeam = role === "host" ? "a" : "b"
+        label()
+        if (role === "host") {
+          // Both phones start from the start of this turn.
+          restore(JSON.parse(snapshot))
+          sendSync("connect")
+          paused = false
+          last = performance.now()
+          if (g.result) showCard()
+          else card.hide()
+          toast(`Connected. You play ${nameOf(myTeam)}.`)
+        }
+        updateControls()
+      },
+      onMessage(m, channel) {
+        if (channel === "sync") onNet(m)
+      },
+      onClose() {
+        if (!linked) return
+        linked = false
+        label()
+        remoteAim = null
+        // Carry on with one phone from the start of the current turn.
+        if (snapshot) restore(JSON.parse(snapshot))
+        paused = !g.result
+        pauseReason = "resume"
+        showCard()
+        toast("Disconnected. You can keep playing on this phone.", 3500)
+      },
+    })
+    btn.addEventListener("click", () => {
+      if (linked) link.disconnect()
+      else link.open()
+    })
+  }
+  setupTwoPhones()
 
   /* ---------- Boot ---------- */
 

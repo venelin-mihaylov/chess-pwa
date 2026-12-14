@@ -887,6 +887,9 @@ svg.moles .mo-eye { fill: var(--mo-eye); }
 .mo-hint { color: var(--muted); font-size: 13px; margin-left: 4px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
 @media (max-width: 560px) { .mo-hint { display: none; } }
 .arena[data-game="moles"] .ar-pause { top: auto; bottom: calc(var(--sab) + 9px); right: calc(var(--sar) + 10px); left: auto; transform: none; }
+.ar-games[hidden] { display: none; }
+.arena[data-game="moles"] .ar-games { right: calc(var(--sar) + 58px); }
+.arena[data-game="moles"] .arena-controls { padding-right: calc(var(--sar) + 110px); }
 :root[data-theme="oled"] .arena-controls, :root[data-theme="oled"] .arena-controls button { background: #000; }
 
 .mo-menu {
@@ -1032,3 +1035,4 @@ svg.moles .mo-eye { fill: var(--mo-eye); }
   -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='7' y='2.5' width='10' height='19' rx='2.5'/%3E%3Cpath d='M11 18.5h2'/%3E%3C/svg%3E") center / contain no-repeat;
   mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='7' y='2.5' width='10' height='19' rx='2.5'/%3E%3Cpath d='M11 18.5h2'/%3E%3C/svg%3E") center / contain no-repeat;
 }
+@media (max-width: 440px) { .arena[data-game="moles"] .mo-wname { display: none; } }

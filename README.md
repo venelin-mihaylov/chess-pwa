@@ -23,12 +23,16 @@ Sounds are synthesized with Web Audio, so there are no audio files.
 
 ## Two phones
 
-Chess, checkers, reversi and Connect Four can also be played with one phone each (Menu, then "Play on two phones").
+Chess, checkers, reversi, Connect Four and Moles can also be played with one phone each (Menu, then "Play on two phones").
 The phones talk directly over a WebRTC data channel (`js/netplay.js`), with no server and no internet: they only need
 the same Wi-Fi, or one phone's hotspot. To pair, one phone shows a QR code. The other phone scans it, in the app or with its
 own camera app, since the code is a link. That phone then shows a reply code, which the first phone scans back.
 The codes carry only the connection details (ICE credentials, DTLS fingerprint, local addresses). After every change, the
 phone that made it sends the whole game, and the other phone shows it as it is.
+
+Moles works on two phones too ("Two phones" on its pause card). The phone whose team is playing runs the turn and streams it
+about 20 times a second: positions, new craters, effects, sounds and its aim. The other phone draws that. When the turn
+passes, the playing phone sends its turn-start snapshot and the other phone carries on from it.
 
 ## Run locally
 
