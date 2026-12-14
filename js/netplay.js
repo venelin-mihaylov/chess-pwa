@@ -116,15 +116,17 @@ export function createPeer({onOpen, onMessage, onClose}) {
     onOpen()
   }
   sync.onclose = close
-  const receive = e => {
+  const receive = channel => e => {
+    let msg
     try {
-      onMessage(JSON.parse(e.data))
+      msg = JSON.parse(e.data)
     } catch (err) {
-      console.warn("bad message", err)
+      return
     }
+    if (msg && typeof msg === "object") onMessage(msg, channel)
   }
-  sync.onmessage = receive
-  fast.onmessage = receive
+  sync.onmessage = receive("sync")
+  fast.onmessage = receive("fast")
   pc.addEventListener("connectionstatechange", () => {
     if (pc.connectionState === "failed" || pc.connectionState === "closed") close()
   })
@@ -235,7 +237,8 @@ export async function startScanner(video, onText) {
 /* ---------- Pairing sheet ---------- */
 
 /**
- * The "Play on two phones" sheet. opts: {game, onOpen(role), onMessage(msg), onClose()}.
+ * The "Play on two phones" sheet. opts: {game, onOpen(role), onMessage(msg, channel), onClose()}.
+ * Messages come from the other player's phone: check their shape before using them.
  * role is "host" for the phone that showed the first code, "guest" for the one that scanned it.
  */
 export function setupLink(opts) {
@@ -280,7 +283,7 @@ export function setupLink(opts) {
         if (dlg.open) dlg.close("linked")
         opts.onOpen(role)
       },
-      onMessage: msg => { if (peer === me) opts.onMessage(msg) },
+      onMessage: (msg, channel) => { if (peer === me) opts.onMessage(msg, channel) },
       onClose() {
         if (peer === me) peer = null
         opts.onClose()

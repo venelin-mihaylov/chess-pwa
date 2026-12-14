@@ -755,8 +755,19 @@ export function runGame(G) {
     return boardQueue
   }
 
+  // The other phone is the other player, so this trusts it as far as a shared phone would
+  // (it can undo, start a new game or reset the score), but checks shapes so a malformed
+  // message can't break this phone's game.
+  const isName = n => typeof n === "string" && n.length <= 40
+  const isScore = x => typeof x === "number" && Number.isFinite(x) && x >= 0 && x < 1e6
+  function validState(m) {
+    return m.game === G.id && m.data && typeof m.data === "object" && m.data.tc && typeof m.data.tc === "object" &&
+      Array.isArray(m.names) && m.names.length === 2 && m.names.every(isName) &&
+      Array.isArray(m.score) && m.score.length === 2 && m.score.every(isScore)
+  }
+
   function applyRemote(m) {
-    if (m.game !== G.id || !m.data) return
+    if (!validState(m)) return
     const plies = ctl.plies()
     const hadResult = !!game.result
     const backup = serializeGame()
@@ -764,23 +775,28 @@ export function runGame(G) {
     applyingRemote = true
     try {
       restoreGame(m.data)
+      ctl.status() // a state the rules can't read throws here
     } catch (e) {
-      restoreGame(backup)
+      try { restoreGame(backup) } catch (e2) { /* keep what loaded */ }
+      ctl.sync(false)
       applyingRemote = false
       toast("The other phone sent a game this one can't open")
       return
     }
-    match.names = [...m.names]
-    match.score = [...m.score]
-    saveMatch()
-    paused = !!m.paused
-    lastTick = performance.now()
-    overlayDismissed = false
-    if (needsTurn()) faceMySide(false)
-    else ctl.sync(true)
-    render()
-    saveCurrent()
-    applyingRemote = false
+    try {
+      match.names = [...m.names]
+      match.score = [...m.score]
+      saveMatch()
+      paused = !!m.paused
+      lastTick = performance.now()
+      overlayDismissed = false
+      if (needsTurn()) faceMySide(false)
+      else ctl.sync(true)
+      render()
+      saveCurrent()
+    } finally {
+      applyingRemote = false
+    }
     const by = playerName(other(mySide()))
     if (game.result && !hadResult) setTimeout(() => play("end"), 180)
     else if (m.why === "new") toast(`${by} started a new game. You play ${sideName(mySide())}.`)
@@ -804,7 +820,8 @@ export function runGame(G) {
       applyRotation(false)
       render()
     },
-    onMessage(m) {
+    onMessage(m, channel) {
+      if (channel !== "sync") return
       if (m.t === "state") {
         applyRemote(m)
         if (!greeted) {
