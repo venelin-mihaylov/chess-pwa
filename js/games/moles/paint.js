@@ -102,6 +102,8 @@ const DAY = {
   },
 }
 
+// At night, colours are mixed this far toward black (the sky is black on every map).
+const NIGHT_DIM = 0.68
 // Things that keep their glow at night.
 const NIGHT_KEEP = ["crystal", "crystalLight", "glow", "vein", "rim", "moon", "nightFarRim", "nightWater", "nightWaterLine"]
 const NIGHT_EXTRA = {
@@ -123,7 +125,7 @@ export function palette(mapId, night) {
   for (const k of COLOR_KEYS) {
     if (day[k] == null) { P[k] = null; continue }
     let c = hex(day[k])
-    if (night && !NIGHT_KEEP.includes(k)) c = mix(c, [2, 3, 8], 0.8)
+    if (night && !NIGHT_KEEP.includes(k)) c = mix(c, [2, 3, 8], NIGHT_DIM)
     P[k] = c
   }
   P.flowers = day.flowers.map(hex)
@@ -435,7 +437,7 @@ export function paintBackground(ctx, w, P, seed) {
     }
   }
   if (P.map === "volcano") smokePlume(ctx, w, r, night)
-  if (P.map === "fort") farCastles(ctx, w, r, night ? css(P.nightFar[0]) : P.far[0], night ? css(P.nightFarRim, 0.5) : null)
+  if (P.map === "fort") farCastles(ctx, w, r, night ? P.nightFar[0] : P.far[0], night ? css(P.nightFarRim, 0.5) : null)
   if (cave) caveBackdrop(ctx, w, r, night)
 }
 
