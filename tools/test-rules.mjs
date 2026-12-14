@@ -3,6 +3,7 @@
 import assert from "node:assert/strict"
 import * as R from "../js/games/reversi.js"
 import * as C from "../js/games/connect4.js"
+import * as H from "../js/games/airhockey.js"
 
 let n = 0
 const test = (name, fn) => { fn(); n++; console.log("ok -", name) }
@@ -86,6 +87,58 @@ test("connect four full board without a line is a draw position", () => {
   const g = C.gridFrom(order)
   assert.equal(g.every(col => col.length === 6), true)
   assert.equal(C.winLine(g), null)
+})
+
+const run = (w, secs, targets) => {
+  const ev = []
+  for (let t = 0; t < secs; t += 1 / 60) ev.push(...H.step(w, 1 / 60, targets))
+  return ev
+}
+
+test("air hockey: puck through the top mouth is a goal for the bottom player", () => {
+  const w = H.newWorld(1.8)
+  w.mallets.t.x = 0.9 // the goalkeeper steps aside
+  w.puck = {x: 0.5, y: 0.5, vx: 0, vy: -3}
+  const goals = run(w, 1, null).filter(e => e.type === "goal")
+  assert.deepEqual(goals[0], {type: "goal", scorer: "b"})
+})
+
+test("air hockey: puck beside the mouth bounces off the end wall", () => {
+  const w = H.newWorld(1.8)
+  w.mallets.t.x = 0.9 // out of the way
+  w.puck = {x: 0.1, y: 0.5, vx: 0, vy: -3}
+  const ev = run(w, 0.3, null)
+  assert.equal(ev.some(e => e.type === "goal"), false)
+  assert.ok(w.puck.vy > 0, "bounced back down")
+  assert.ok(w.puck.y >= H.PUCK - 1e-9)
+})
+
+test("air hockey: posts deflect a puck aimed at the corner of the mouth", () => {
+  const w = H.newWorld(1.8)
+  w.mallets.t.x = 0.9
+  w.puck = {x: 0.5 - H.GOAL / 2, y: 0.4, vx: 0, vy: -3}
+  run(w, 0.3, null)
+  assert.ok(w.puck.vy > 0 || Math.abs(w.puck.x - 0.5) < H.GOAL / 2, "either bounced off the post or went in cleanly")
+})
+
+test("air hockey: mallets stay on their own half and inside the table", () => {
+  const L = 1.8
+  assert.deepEqual(H.clampMallet("b", {x: -1, y: 0.1}, L), {x: H.MALLET, y: L / 2})
+  assert.deepEqual(H.clampMallet("t", {x: 2, y: 5}, L), {x: 1 - H.MALLET, y: L / 2})
+})
+
+test("air hockey: a mallet swing sends a resting puck away, never faster than the cap", () => {
+  const w = H.newWorld(1.8)
+  w.puck = {x: 0.5, y: 1.2, vx: 0, vy: 0}
+  w.mallets.b = {x: 0.5, y: 1.6, vx: 0, vy: 0}
+  const ev = run(w, 1 / 60, {b: {x: 0.5, y: 1.0}})
+  assert.ok(ev.some(e => e.type === "hit"))
+  assert.ok(w.puck.vy < -1, "puck flies up the table")
+  for (let i = 0; i < 300; i++) {
+    H.step(w, 1 / 60, {b: {x: 0.5, y: 1.0 + (i % 2) * 0.6}})
+    assert.ok(Math.hypot(w.puck.vx, w.puck.vy) <= 5.2 + 1e-9)
+    if (w.puck.x < -1) break
+  }
 })
 
 console.log(`${n} tests passed`)

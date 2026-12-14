@@ -6,18 +6,23 @@ const GAMES = {
   checkers: () => import("./games/checkers.js"),
   reversi: () => import("./games/reversi.js"),
   connect4: () => import("./games/connect4.js"),
+  airhockey: () => import("./games/airhockey.js"),
 }
+const REALTIME = new Set(["airhockey"])
 
 const id = new URLSearchParams(location.search).get("game")
 const known = Object.hasOwn(GAMES, id ?? "")
-document.documentElement.dataset.view = known ? "game" : "hub"
+document.documentElement.dataset.view = !known ? "hub" : REALTIME.has(id) ? "arena" : "game"
 
 // Pages restored from the back/forward cache would show stale boards and clocks.
 window.addEventListener("pageshow", e => {
   if (e.persisted) location.reload()
 })
 
-if (known) {
+if (known && REALTIME.has(id)) {
+  const {default: G} = await GAMES[id]()
+  G.run()
+} else if (known) {
   const [{default: G}, {runGame}] = await Promise.all([GAMES[id](), import("./shell.js")])
   runGame(G)
 } else {

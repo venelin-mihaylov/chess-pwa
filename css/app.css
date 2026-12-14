@@ -671,7 +671,7 @@ dialog::backdrop { background: rgba(8, 14, 13, 0.55); }
 .app.landscape .clock { width: 100%; font-size: clamp(30px, 5vw, 64px); }
 
 /* ---------- Views ---------- */
-html[data-view="game"] .hub, html:not([data-view="game"]) .app { display: none; }
+html:not([data-view="hub"]) .hub, html:not([data-view="game"]) .app, html:not([data-view="arena"]) .arena { display: none; }
 html[data-view="hub"] body { overflow: auto; }
 
 /* ---------- Game picker ---------- */
@@ -688,6 +688,7 @@ html[data-view="hub"] body { overflow: auto; }
 .hub-sub { margin: 6px 4px 16px; color: var(--muted); font-size: 15px; }
 .hub-grid { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
 @media (min-width: 720px) { .hub-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; } }
+@media (min-width: 1000px) { .hub-grid { grid-template-columns: repeat(5, minmax(0, 1fr)); } }
 .game-card {
   display: grid;
   gap: 10px;
@@ -782,6 +783,43 @@ html[data-view="hub"] body { overflow: auto; }
 :root[data-board="midnight"] .c4 .hole-ring { stroke: #444; }
 :root[data-board="midnight"] .c4 .win-line, :root[data-board="midnight"] .c4 .win-ring { stroke: #fff; }
 .app[data-game="connect4"] .board-frame { border-radius: 14px; }
+
+/* ---------- Air hockey ---------- */
+:root {
+  --rink: var(--sq-light); --rink-line: var(--sq-dark); --rink-center: var(--sq-dark); --rink-goal: #1d1f1e;
+  --puck: #1d1f1e; --puck-edge: #000;
+}
+:root[data-board="midnight"], .bd-midnight {
+  --rink: #000; --rink-line: #444; --rink-center: #666; --rink-goal: #ff453a; --puck: #000; --puck-edge: #fff;
+}
+.arena {
+  position: fixed;
+  inset: 0;
+  padding: var(--sat) var(--sar) var(--sab) var(--sal);
+  background: var(--bg);
+}
+#rink { display: block; touch-action: none; }
+.ar-pause {
+  position: absolute;
+  right: calc(var(--sar) + 2px);
+  top: 50%;
+  transform: translateY(-50%);
+  width: 40px; height: 40px;
+  border-radius: 50%;
+  border: 1.5px solid var(--line);
+  background: var(--surface);
+  color: var(--ink);
+  display: grid; place-items: center;
+  cursor: pointer;
+  z-index: 3;
+}
+.arena.landscape .ar-pause { right: auto; left: 50%; top: auto; bottom: calc(var(--sab) + 2px); transform: translateX(-50%); }
+.ar-pause svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; }
+.arena-card { position: absolute; }
+.arena-more { margin-top: 10px; }
+.arena-more button { padding: 9px 12px; font-size: 14px; }
+:root[data-theme="oled"] .arena-card { background: rgba(0, 0, 0, 0.6); backdrop-filter: none; -webkit-backdrop-filter: none; }
+:root[data-theme="oled"] .ar-pause { background: #000; }
 
 /* ---------- Theme picker ---------- */
 .tp-live svg { display: block; width: 100%; height: auto; border-radius: 10px; }

@@ -52,7 +52,7 @@ export function applyTheme() {
   document.querySelectorAll('meta[name="theme-color"]').forEach(m => m.setAttribute("content", bg))
   syncThemePicker()
 }
-matchMedia("(prefers-color-scheme: dark)").addEventListener("change", applyTheme)
+if (typeof matchMedia === "function") matchMedia("(prefers-color-scheme: dark)").addEventListener("change", applyTheme)
 
 /* ---------- Theme picker ---------- */
 

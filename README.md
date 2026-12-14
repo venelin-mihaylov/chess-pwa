@@ -1,6 +1,6 @@
 # Table Games
 
-Two-player (hot-seat) board games for one phone or tablet: chess, checkers, reversi and Connect Four. It's a PWA, so it
+Two-player (hot-seat) games for one phone or tablet: chess, checkers, reversi, Connect Four and air hockey. It's a PWA, so it
 works fully offline once installed. The start screen is a game picker; every game shares the same clocks, undo, snapshots,
 score, themes and face-to-face mode, and keeps its own saves and score.
 
@@ -12,7 +12,8 @@ Built on:
 - Outline pieces on the Midnight board: lichess cburnett set (Colin M.L. Burnett, GPLv2+) redrawn as line art
 - Fraunces font (SIL OFL)
 
-Reversi and Connect Four rules are small and written here (`js/games/`), with tests: `node tools/test-rules.mjs`.
+Reversi and Connect Four rules and the air hockey physics are small and written here (`js/games/`), with tests:
+`node tools/test-rules.mjs`. Air hockey is real-time, so it runs its own full-screen table instead of the turn-based shell.
 
 Sounds are synthesized with Web Audio, so there are no audio files.
 

@@ -19,7 +19,7 @@
   <link rel="stylesheet" href="css/app.css">
   <script>
     // Apply the saved theme before first paint to avoid a flash.
-    document.documentElement.dataset.view = /[?&]game=\w/.test(location.search) ? "game" : "hub"
+    document.documentElement.dataset.view = /[?&]game=airhockey/.test(location.search) ? "arena" : /[?&]game=\w/.test(location.search) ? "game" : "hub"
     try {
       const p = JSON.parse(localStorage.getItem("games.prefs") || localStorage.getItem("chess.prefs") || "{}")
       const t = p.theme
@@ -52,6 +52,29 @@
   </header>
   <p class="hub-sub">Two players, one phone. Pick a game.</p>
   <ul class="hub-grid" id="hub-grid"></ul>
+</div>
+
+<div class="arena" id="arena">
+  <canvas id="rink" aria-label="Air hockey table"></canvas>
+  <button type="button" class="ar-pause" id="ar-pause" aria-label="Pause">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6v12M15 6v12"/></svg>
+  </button>
+  <div class="board-overlay arena-card" id="arena-card" hidden>
+    <div class="overlay-card">
+      <p class="overlay-title" id="arena-title"></p>
+      <p class="overlay-sub" id="arena-sub"></p>
+      <div class="overlay-actions">
+        <button type="button" class="primary" id="ar-resume">Resume</button>
+        <button type="button" class="primary" id="ar-new">New game</button>
+      </div>
+      <div class="overlay-actions arena-more">
+        <button type="button" class="ghost" id="ar-home">Games</button>
+        <button type="button" class="ghost" data-open-theme>Theme</button>
+        <button type="button" class="ghost" id="ar-sound">Sound: on</button>
+        <button type="button" class="ghost" id="ar-reset">Reset match</button>
+      </div>
+    </div>
+  </div>
 </div>
 
 <div class="app" id="app">

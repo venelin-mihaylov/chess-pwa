@@ -1,7 +1,7 @@
 {
   "name": "Table Games",
   "short_name": "Games",
-  "description": "Chess, checkers, reversi and Connect Four for two players on one phone or tablet. Works offline.",
+  "description": "Chess, checkers, reversi, Connect Four and air hockey for two players on one phone or tablet. Works offline.",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",

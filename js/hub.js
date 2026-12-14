@@ -24,7 +24,9 @@ export function runHub(games) {
     }
 
     let status = G.blurb
-    if (current && current.result) {
+    if (G.hubStatus) {
+      status = G.hubStatus(current, match)
+    } else if (current && current.result) {
       status = current.result.winner ? `Last game: ${nameOf(current.result.winner)} won` : "Last game: drawn"
     } else if (info.plies > 0) {
       status = `In progress, ${nameOf(info.turn)} to move`

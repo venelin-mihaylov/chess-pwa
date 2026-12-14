@@ -99,11 +99,22 @@ const sounds = {
   low(t) {
     chime(t, [1318.5], {gain: 0.06, decay: 0.12})
   },
+  // Air hockey. `k` (0–1) is how hard the hit was.
+  hit(t, k = 1) {
+    knock(t, {band: 3200, q: 0.8, gain: 0.25 + 0.75 * k, decay: 0.045, tone: 260, toneGain: 0.2 + 0.4 * k})
+  },
+  wall(t, k = 1) {
+    knock(t, {band: 1900, q: 1.2, gain: 0.12 + 0.4 * k, decay: 0.04, tone: 180, toneGain: 0.1 + 0.25 * k})
+  },
+  goal(t) {
+    knock(t, {band: 900, gain: 0.7, decay: 0.12, tone: 90, toneGain: 0.8})
+    chime(t + 0.08, [523.3, 659.3, 784], {gain: 0.11, decay: 0.7, step: 0.07})
+  },
 }
 
-export function play(name) {
+export function play(name, k) {
   if (!enabled) return
   const c = audio()
   if (!c || !sounds[name]) return
-  sounds[name](c.currentTime + 0.005)
+  sounds[name](c.currentTime + 0.005, k)
 }
