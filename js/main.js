@@ -7,11 +7,13 @@ const GAMES = {
   reversi: () => import("./games/reversi.js"),
   connect4: () => import("./games/connect4.js"),
   airhockey: () => import("./games/airhockey.js"),
-  craters: () => import("./games/craters.js"),
+  moles: () => import("./games/moles.js"),
 }
-const REALTIME = new Set(["airhockey", "craters"])
+const REALTIME = new Set(["airhockey", "moles"])
 
 const id = new URLSearchParams(location.search).get("game")
+// Craters was renamed to Moles.
+if (id === "craters") location.replace("?game=moles")
 const known = Object.hasOwn(GAMES, id ?? "")
 document.documentElement.dataset.view = !known ? "hub" : REALTIME.has(id) ? "arena" : "game"
 

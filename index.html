@@ -19,7 +19,7 @@
   <link rel="stylesheet" href="css/app.css">
   <script>
     // Apply the saved theme before first paint to avoid a flash.
-    document.documentElement.dataset.view = /[?&]game=(airhockey|craters)\b/.test(location.search) ? "arena" : /[?&]game=\w/.test(location.search) ? "game" : "hub"
+    document.documentElement.dataset.view = /[?&]game=(airhockey|moles|craters)\b/.test(location.search) ? "arena" : /[?&]game=\w/.test(location.search) ? "game" : "hub"
     try {
       const p = JSON.parse(localStorage.getItem("games.prefs") || localStorage.getItem("chess.prefs") || "{}")
       const t = p.theme
@@ -57,11 +57,24 @@
 <div class="arena" id="arena">
   <canvas id="rink" aria-label="Air hockey table"></canvas>
   <div class="arena-controls" id="arena-controls" hidden>
-    <button type="button" id="cr-left" aria-label="Walk left"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button>
-    <button type="button" id="cr-right" aria-label="Walk right"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button>
-    <button type="button" id="cr-jump">Jump</button>
-    <button type="button" id="cr-weapon">Shell</button>
-    <span class="cr-hint">Drag on the field to aim</span>
+    <button type="button" id="mo-left" aria-label="Walk left"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button>
+    <button type="button" id="mo-right" aria-label="Walk right"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button>
+    <button type="button" id="mo-jump" aria-label="Jump (tap twice to backflip)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 17c3-9 11-9 14 0M15 13l4 4 2-5"/></svg></button>
+    <button type="button" id="mo-weapon" class="mo-weapon" aria-haspopup="true">Rocket</button>
+    <span class="mo-hint" id="mo-hint"></span>
+  </div>
+  <div class="mo-menu" id="mo-menu" hidden role="dialog" aria-label="Weapons">
+    <div class="mo-menu-head">
+      <p class="mo-menu-title">Weapons</p>
+      <div class="mo-fuse" role="group" aria-label="Fuse for grenades">
+        <span>Fuse</span>
+        <button type="button" data-fuse="1">1</button><button type="button" data-fuse="2">2</button><button type="button" data-fuse="3">3</button><button type="button" data-fuse="4">4</button><button type="button" data-fuse="5">5</button>
+      </div>
+      <button type="button" class="mo-menu-close" id="mo-menu-close" aria-label="Close">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
+      </button>
+    </div>
+    <div class="mo-grid"></div>
   </div>
   <button type="button" class="ar-pause" id="ar-pause" aria-label="Pause">
     <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6v12M15 6v12"/></svg>
@@ -80,6 +93,7 @@
         <button type="button" class="ghost" id="ar-sound">Sound: on</button>
         <button type="button" class="ghost" id="ar-reset">Reset match</button>
       </div>
+      <div class="arena-extra" id="arena-extra" hidden></div>
     </div>
   </div>
 </div>

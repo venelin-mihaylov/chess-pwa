@@ -4,7 +4,7 @@ import assert from "node:assert/strict"
 import * as R from "../js/games/reversi.js"
 import * as C from "../js/games/connect4.js"
 import * as H from "../js/games/airhockey.js"
-import * as K from "../js/games/craters.js"
+import * as K from "../js/games/moles/terrain.js"
 
 let n = 0
 const test = (name, fn) => { fn(); n++; console.log("ok -", name) }
@@ -142,36 +142,41 @@ test("air hockey: a mallet swing sends a resting puck away, never faster than th
   }
 })
 
-test("craters: the same seed always builds the same island", () => {
-  const a = K.buildTerrain(1234)
-  const b = K.buildTerrain(1234)
-  assert.deepEqual(a, b)
-  assert.notDeepEqual(a, K.buildTerrain(99))
+test("moles: the same seed always builds the same map", () => {
+  for (const m of K.MAPS) {
+    const a = K.generate(m.id, 1234, 1400)
+    assert.deepEqual(a.mat, K.generate(m.id, 1234, 1400).mat, m.id)
+    assert.notDeepEqual(a.mat, K.generate(m.id, 99, 1400).mat, m.id)
+  }
 })
 
-test("craters: a blast digs a round hole, and replaying craters rebuilds it", () => {
-  const solid = K.buildTerrain(5)
-  const x = 480
+test("moles: a blast digs a round hole, and replaying craters rebuilds it", () => {
+  const T = K.generate("meadow", 5, 1400)
+  const x = 700
   let y = 0
-  while (!K.isSolid(solid, x, y)) y++
-  const cy = y + 10
-  K.carve(solid, x, cy, 20)
-  assert.equal(K.isSolid(solid, x, cy), false)
-  assert.equal(K.isSolid(solid, x + 19, cy), false)
-  assert.equal(K.isSolid(solid, x, cy + 25), true)
-  assert.deepEqual(K.buildTerrain(5, [[x, cy, 20]]), solid)
+  while (!K.isSolid(T, x, y)) y++
+  const cy = y + 30
+  K.carve(T, x, cy, 30)
+  assert.equal(K.isSolid(T, x, cy), false)
+  assert.equal(K.isSolid(T, x + 29, cy), false)
+  assert.deepEqual(K.generate("meadow", 5, 1400, [[x, cy, 30]]).mat, T.mat)
 })
 
-test("craters: every soldier starts on dry land, teams alternating", () => {
-  for (let seed = 1; seed < 200; seed++) {
-    const solid = K.buildTerrain(seed)
-    const pos = K.startPositions(seed, solid)
-    assert.equal(pos.length, 6)
-    for (const p of pos) {
-      assert.ok(p.y < K.WATER - 4, `seed ${seed}: soldier at ${p.x},${p.y} is in the water`)
-      assert.ok(K.isSolid(solid, p.x, p.y + 1) && !K.isSolid(solid, p.x, p.y))
+test("moles: every map fits four moles a side on dry land with room to stand", () => {
+  for (const m of K.MAPS) {
+    for (const w of [1100, 1800]) {
+      for (let seed = 1; seed <= 25; seed++) {
+        const T = K.generate(m.id, seed * 7919, w)
+        const pos = K.startPositions(T, 4, seed)
+        const where = `${m.id} w${w} seed ${seed}`
+        assert.equal(pos.filter(p => p.team === "a").length, 4, where)
+        assert.equal(pos.filter(p => p.team === "b").length, 4, where)
+        for (const p of pos) {
+          assert.ok(p.y < T.liquid - 20, `${where}: mole in the water`)
+          assert.ok(K.isSolid(T, p.x, p.y + 1) && !K.isSolid(T, p.x, p.y) && !K.isSolid(T, p.x, p.y - 30), `${where}: mole at ${p.x},${p.y} has no room`)
+        }
+      }
     }
-    assert.deepEqual(pos.map(p => p.team).join(""), "ababab")
   }
 })
 

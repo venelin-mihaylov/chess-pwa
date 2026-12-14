@@ -821,15 +821,35 @@ html[data-view="hub"] body { overflow: auto; }
 :root[data-theme="oled"] .arena-card { background: rgba(0, 0, 0, 0.6); backdrop-filter: none; -webkit-backdrop-filter: none; }
 :root[data-theme="oled"] .ar-pause { background: #000; }
 
-/* ---------- Craters ---------- */
+/* ---------- Moles ---------- */
+/* Picker thumbnail: night scene by default (dark/OLED), day scene in light mode. */
 :root {
-  --sky: var(--sq-light); --ground: var(--sq-dark); --ground-edge: #2b2b2b;
-  --water: #4b7399; --water-line: rgba(255, 255, 255, 0.45); --sky-ink: #1d1f1e;
+  --mo-sky1: #000; --mo-sky2: #000; --mo-sun: #f3efe2; --mo-far: #0b0f17;
+  --mo-soil: #1d140d; --mo-grass: #6f9f6a; --mo-water: #02060c; --mo-wave: #2f7fd0;
+  --mo-fur: #3a302b; --mo-snout: #5a4a40; --mo-nose: #c4506e; --mo-eye: #000; --mo-line: #000;
+  --mo-chute: #5a1a22; --mo-crate: #6a4a2a;
 }
-:root[data-board="midnight"], .bd-midnight {
-  --sky: #000; --ground: #000; --ground-edge: #6a6a6a; --water: #000; --water-line: #2f6fb0; --sky-ink: #fff;
+@media (prefers-color-scheme: light) {
+  :root:not([data-theme="dark"]):not([data-theme="oled"]) {
+    --mo-sky1: #5aa9f0; --mo-sky2: #e4f3ff; --mo-sun: #fff6c9; --mo-far: #94c3a9;
+    --mo-soil: #8b5a36; --mo-grass: #5db53c; --mo-water: #3d9be0; --mo-wave: #e3f5ff;
+    --mo-fur: #6e5d55; --mo-snout: #a08b7f; --mo-nose: #ff6f91; --mo-eye: #1a1210; --mo-line: #2a1d18;
+    --mo-chute: #ff6b6b; --mo-crate: #b07a42;
+  }
 }
-.arena[data-game="craters"] { display: flex; flex-direction: column; }
+:root[data-theme="light"], .tp-light {
+  --mo-sky1: #5aa9f0; --mo-sky2: #e4f3ff; --mo-sun: #fff6c9; --mo-far: #94c3a9;
+  --mo-soil: #8b5a36; --mo-grass: #5db53c; --mo-water: #3d9be0; --mo-wave: #e3f5ff;
+  --mo-fur: #6e5d55; --mo-snout: #a08b7f; --mo-nose: #ff6f91; --mo-eye: #1a1210; --mo-line: #2a1d18;
+  --mo-chute: #ff6b6b; --mo-crate: #b07a42;
+}
+svg.moles .mo-fur { fill: var(--mo-fur); stroke: var(--mo-line); stroke-width: 2; }
+svg.moles .mo-snout { fill: var(--mo-snout); stroke: var(--mo-line); stroke-width: 2; }
+svg.moles .mo-nose { fill: var(--mo-nose); stroke: var(--mo-line); stroke-width: 2; }
+svg.moles .mo-eye { fill: var(--mo-eye); }
+
+.arena[data-game="moles"] { display: flex; flex-direction: column; }
+.arena[data-game="moles"] #rink { flex: 1 1 auto; }
 .arena-controls {
   display: flex;
   align-items: center;
@@ -840,9 +860,9 @@ html[data-view="hub"] body { overflow: auto; }
 }
 .arena-controls[hidden] { display: none; }
 .arena-controls button {
-  min-width: 56px;
+  min-width: 52px;
   height: 46px;
-  padding: 0 14px;
+  padding: 0 12px;
   border-radius: 12px;
   border: 1.5px solid var(--line);
   background: var(--surface-2);
@@ -858,13 +878,83 @@ html[data-view="hub"] body { overflow: auto; }
 }
 .arena-controls button:disabled { opacity: 0.35; }
 .arena-controls button:active:not(:disabled) { background: var(--bg); }
-.arena-controls svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
-.arena-controls[data-team="a"] { box-shadow: inset 0 3px 0 var(--c4-r-edge); }
-.arena-controls[data-team="b"] { box-shadow: inset 0 3px 0 var(--c4-y-edge); }
-.cr-hint { color: var(--muted); font-size: 13px; margin-left: 4px; }
-@media (max-width: 480px) { .cr-hint { display: none; } }
-.arena[data-game="craters"] .ar-pause { top: auto; bottom: calc(var(--sab) + 9px); right: calc(var(--sar) + 10px); left: auto; transform: none; }
+.arena-controls > button > svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
+.arena-controls[data-team="a"] { box-shadow: inset 0 3px 0 var(--c4-r); }
+.arena-controls[data-team="b"] { box-shadow: inset 0 3px 0 var(--c4-y); }
+.arena-controls .mo-weapon { display: flex; gap: 8px; align-items: center; padding: 0 12px 0 8px; }
+.arena-controls .mo-weapon svg { width: 30px; height: 30px; stroke: none; fill: none; }
+.mo-weapon .mo-count { font-size: 12px; min-width: 18px; padding: 1px 5px; border-radius: 9px; background: var(--brass); color: var(--brass-ink); }
+.mo-hint { color: var(--muted); font-size: 13px; margin-left: 4px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+@media (max-width: 560px) { .mo-hint { display: none; } }
+.arena[data-game="moles"] .ar-pause { top: auto; bottom: calc(var(--sab) + 9px); right: calc(var(--sar) + 10px); left: auto; transform: none; }
 :root[data-theme="oled"] .arena-controls, :root[data-theme="oled"] .arena-controls button { background: #000; }
+
+.mo-menu {
+  position: absolute;
+  left: 50%;
+  bottom: calc(var(--sab) + 64px);
+  transform: translateX(-50%);
+  width: min(560px, calc(100% - 16px));
+  max-height: calc(100% - 90px);
+  overflow: auto;
+  padding: 10px 12px 12px;
+  border-radius: 16px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  box-shadow: var(--shadow);
+  z-index: 4;
+}
+.mo-menu[hidden] { display: none; }
+:root[data-theme="oled"] .mo-menu { background: #000; }
+.mo-menu-head { display: flex; align-items: center; gap: 10px; margin-bottom: 8px; }
+.mo-menu-title { margin: 0; font-family: var(--display); font-weight: 600; font-size: 18px; flex: 1; }
+.mo-fuse { display: flex; align-items: center; gap: 4px; font-size: 13px; color: var(--muted); }
+.mo-fuse span { margin-right: 4px; }
+.mo-fuse button, .mo-menu-close {
+  width: 32px; height: 32px; border-radius: 9px; border: 1.5px solid var(--line);
+  background: var(--surface-2); color: var(--ink); font-weight: 700; cursor: pointer;
+}
+.mo-fuse button[aria-pressed="true"] { background: var(--brass); color: var(--brass-ink); border-color: var(--brass); }
+.mo-menu-close { display: grid; place-items: center; border: 0; background: none; }
+.mo-menu-close svg { width: 20px; height: 20px; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; fill: none; }
+.mo-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(84px, 1fr)); gap: 6px; }
+.mo-wpn {
+  position: relative;
+  display: grid;
+  justify-items: center;
+  gap: 2px;
+  padding: 8px 4px 6px;
+  border-radius: 12px;
+  border: 1.5px solid var(--line);
+  background: var(--surface-2);
+  color: var(--ink);
+  cursor: pointer;
+  font: inherit;
+}
+:root[data-theme="oled"] .mo-wpn { background: #000; }
+.mo-wpn svg { width: 34px; height: 34px; }
+.mo-wpn .mo-name { font-size: 12.5px; font-weight: 600; line-height: 1.15; text-align: center; }
+.mo-wpn .mo-count { position: absolute; top: 4px; right: 6px; font-size: 11px; font-weight: 700; color: var(--muted); }
+.mo-wpn[aria-pressed="true"] { border-color: var(--brass); box-shadow: inset 0 0 0 1.5px var(--brass); }
+.mo-wpn:disabled { opacity: 0.3; cursor: default; }
+
+.arena-extra { margin-top: 14px; }
+.arena-extra[hidden] { display: none; }
+.mo-maps-label { margin: 0 0 6px; font-size: 13px; color: var(--muted); }
+.mo-maps { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; }
+.mo-map {
+  padding: 7px 11px;
+  border-radius: 999px;
+  border: 1.5px solid var(--line);
+  background: var(--surface-2);
+  color: var(--ink);
+  font: inherit;
+  font-size: 13.5px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.mo-map[aria-checked="true"] { background: var(--brass); color: var(--brass-ink); border-color: var(--brass); }
+:root[data-theme="oled"] .mo-map:not([aria-checked="true"]) { background: #000; }
 
 /* ---------- Theme picker ---------- */
 .tp-live svg { display: block; width: 100%; height: auto; border-radius: 10px; }
@@ -897,3 +987,15 @@ html[data-view="hub"] body { overflow: auto; }
 .ap-tile i::after { content: ""; position: absolute; right: 3px; top: 2px; width: 8px; height: 8px; border-radius: 50%; background: var(--brass); }
 .bd-grid { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; }
 .bd-card svg { display: block; width: 100%; max-width: 64px; height: auto; border-radius: 8px; }
+
+/* Real-time game card: fit short landscape screens. */
+.arena-card .overlay-card { width: min(92%, 520px); max-height: calc(100% - 16px); overflow-y: auto; }
+@media (max-height: 520px) {
+  .arena-card .overlay-card { padding: 12px 16px; }
+  .arena-card .overlay-title { font-size: 22px; margin-bottom: 2px; }
+  .arena-card .overlay-sub { margin-bottom: 8px; }
+  .arena-more { margin-top: 6px; }
+  .arena-extra { margin-top: 8px; }
+  .mo-maps { flex-wrap: nowrap; overflow-x: auto; justify-content: flex-start; padding-bottom: 4px; }
+  .mo-map { flex: 0 0 auto; }
+}
