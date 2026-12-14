@@ -2,7 +2,7 @@
 
 Two-player (hot-seat) games for one phone or tablet: chess, checkers, reversi, Connect Four, air hockey, Moles
 (turn-based artillery: teams of moles with rockets, grenades and more on nine destructible maps, some with their own weather)
-and Market Town (an original trading game round a medieval town square). It's a PWA, so it
+and Downtown (an original property game in a modern city). It's a PWA, so it
 works fully offline once installed. The start screen is a game picker; every game shares the same clocks, undo, snapshots,
 score, themes and face-to-face mode, and keeps its own saves and score.
 
@@ -23,28 +23,24 @@ Moles lives in `js/games/moles.js` (the game loop, turns, weapons, physics and t
 (particles and weather), `hud.js` (labels, aim, top panel), `weapons.js`, `rules.js` (numbers, names, lines) and
 `check.js` (cleaning data from the other phone). All its art is drawn in code.
 
-Market Town: roll two dice, walk the 32 spaces round the square and buy the trades you land on. Besides the six streets
-there are four city gates, whose rent grows with how many you own, and two mills, whose rent follows the dice. A trade you turn down is
-offered to your rival at the same price. Landing on a rival's trade costs rent; owning a whole street doubles it and lets
-you build up to three upgrades. Pawn trades or sell upgrades to pay debts, haggle with crowns and trades, and mind the
-town crier's cards, the bridge toll, the sheriff and the stocks. After 20 rounds the merchant worth more wins, unless one
-goes broke first. The rules are pure (`js/games/market/rules.js`): a game is a seed plus the list of actions, replayed,
-so dice and cards come out the same after an undo, a reload or on the other phone. The board is drawn in
-`js/games/market/board.js`. Every space has its own SVG picture (`js/games/market/scenes.js`), in a day version for
-the light theme and a night version for the dark ones, coloured from Kerrie Lake's Resurrect 64 palette; the shops of a
-street share their building style and awnings in the street colour (the first six of ColorBrewer Set 1). On the
-board each trade also hangs a big sign with its emblem, framed in the street colour, and the players are standing
-pawns with a halo so they show on any picture. The middle of
-the board shows the space in play as a large, moving picture with townsfolk walking by, and each of the town
-crier's cards has its own picture. The menu's Pictures setting picks day, night, the app theme, the clock (night
-from 6 pm to 7 am) or the game's progress (day, dusk, then night over the 20 rounds). The players are white and black. It has no clocks.
-`tools/market-scenes.html` shows all the pictures side by side (served by `tools/serve.py`, not part of the app).
+Downtown: roll two dice, go round the 32 spaces of the city and buy the places you land on: six streets from Old Town
+(corner shop, bakery, café) and Shopping Street to Downtown, the City Centre, the Beachfront and Villa Hill, four transport
+hubs (train and bus station, ferry port, airport) whose rent grows with how many you own, and a solar and a wind farm
+whose rent follows the dice. A place you turn down is offered to your rival at the same price. Landing on a rival's place
+costs rent; owning a whole street doubles it and lets you build up to three upgrades. Pawn places or sell upgrades to pay
+debts, haggle with coins and places, and mind the Breaking News cards, the parking fine, the wrong turn and the traffic
+jam; the City Park collects the fines for whoever lands there. After 20 rounds the player worth more wins, unless one goes
+broke first. The rules are pure (`js/games/market/rules.js`; the game's id is still `market`): a game is a seed plus the
+list of actions, replayed, so dice and cards come out the same after an undo, a reload or on the other phone. The board
+(`js/games/market/board.js`) is calm tiles tinted by their street (the first six colours of ColorBrewer Set 1), each with
+its own SVG icon (`js/games/market/icons.js`), which takes its colours from the theme; the middle of the board shows the
+space in play with its icon large and gently moving. The players are white and black pawns. It has no clocks.
 
 Sounds are synthesized with Web Audio, so there are no audio files.
 
 ## Two phones
 
-Chess, checkers, reversi, Connect Four, Moles and Market Town can also be played with one phone each (Menu, then "Play on two phones").
+Chess, checkers, reversi, Connect Four, Moles and Downtown can also be played with one phone each (Menu, then "Play on two phones").
 The phones talk directly over a WebRTC data channel (`js/netplay.js`), with no server and no internet: they only need
 the same Wi-Fi, or one phone's hotspot. To pair, one phone shows a QR code. The other phone scans it, in the app or with its
 own camera app, since the code is a link. That phone then shows a reply code, which the first phone scans back.

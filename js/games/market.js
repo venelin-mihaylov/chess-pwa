@@ -1,35 +1,15 @@
-// Market Town: an original two-player trading game set round a medieval town square.
-// Roll, walk the square, buy trades, collect rent, build up whole streets, haggle with your
-// rival. After 20 rounds the richer merchant wins, unless one goes broke first.
+// Downtown: an original two-player property game set in a modern city.
+// Roll, go round the city, buy places, collect rent, build up whole streets, haggle with your
+// rival. After 20 rounds the richer player wins, unless one goes broke first.
 // The rules live in market/rules.js (pure); this file draws the board and takes the input.
 import {svgEl, animate} from "../grid-board.js"
 import * as R from "./market/rules.js"
-import {SIZE, INNER, boardMarkup, ownershipMarkup, tokenAt, pawnMarkup, cell} from "./market/board.js"
-import {scene, tintStyle, paletteCss, sceneDefs, townsfolk, cardScene} from "./market/scenes.js"
-import {gamePrefs} from "../theme.js"
-
-/** Day, dusk or night for the pictures, per the Pictures setting; "" follows the app theme. */
-export function sceneLook(mode, round, hour = new Date().getHours()) {
-  if (mode === "day") return "sc-day"
-  if (mode === "night") return "sc-night"
-  if (mode === "clock") return hour >= 7 && hour < 18 ? "sc-day" : "sc-night"
-  if (mode === "game") return round <= 11 ? "sc-day" : round <= 15 ? "sc-dusk" : "sc-night"
-  return ""
-}
-
-// The pictures' palette and shared gradients, added to the page once.
-function addSceneStyles() {
-  if (document.getElementById("mk-scene-css")) return
-  const st = document.createElement("style")
-  st.id = "mk-scene-css"
-  st.textContent = paletteCss()
-  document.head.append(st)
-  document.body.insertAdjacentHTML("afterbegin", sceneDefs())
-}
+import {SIZE, INNER, boardMarkup, ownershipMarkup, tokenAt, pawnMarkup, cell, tileStyle} from "./market/board.js"
+import {ICONS, CARD, VIEWBOX} from "./market/icons.js"
 
 const {SPACES, GROUPS, other} = R
 const esc = t => String(t).replace(/[&<>"]/g, c => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;"})[c])
-const crowns = n => `${n} crown${Math.abs(n) === 1 ? "" : "s"}`
+const crowns = n => `${n} coin${Math.abs(n) === 1 ? "" : "s"}`
 
 /* ---------- Saved games ---------- */
 
@@ -55,7 +35,7 @@ function miniBoard(s, cls = "") {
   return `<svg class="mini mk-board ${cls}" viewBox="0 0 ${SIZE} ${SIZE}" aria-hidden="true">${boardMarkup()}<g>${ownershipMarkup(s)}</g>` +
     `<g class="mk-tokens">${["r", "y"].map(side => {
       const p = tokenAt(s.pos[side], side, s.pos.r === s.pos.y)
-      return `<g transform="translate(${p.x} ${p.y})">${pawnMarkup(side, 1.1)}</g>`
+      return `<g transform="translate(${p.x} ${p.y})">${pawnMarkup(side, 0.95)}</g>`
     }).join("")}</g></svg>`
 }
 
@@ -135,17 +115,16 @@ function create(el, api) {
   let anim = 0            // bumps to cancel a running animation
   let moving = false
 
-  addSceneStyles()
   el.textContent = ""
   el.classList.add("mk-host")
-  const svg = svgEl("svg", {viewBox: `0 0 ${SIZE} ${SIZE}`, class: "grid-board mk-board", role: "img", "aria-label": "Market town board"}, el)
-  svg.innerHTML = boardMarkup({pictures: true})
+  const svg = svgEl("svg", {viewBox: `0 0 ${SIZE} ${SIZE}`, class: "grid-board mk-board", role: "img", "aria-label": "City board"}, el)
+  svg.innerHTML = boardMarkup()
   const own = svgEl("g", {class: "mk-owners"}, svg)
   const marks = svgEl("g", {class: "mk-marks"}, svg)
   const tokens = {}
   for (const side of ["r", "y"]) {
     tokens[side] = svgEl("g", {class: "mk-token"}, svg)
-    tokens[side].innerHTML = pawnMarkup(side)
+    tokens[side].innerHTML = pawnMarkup(side, 0.85)
   }
   // The middle of the board: a big moving picture of the place in play, with the panel over it.
   const view = document.createElement("div")
@@ -163,24 +142,19 @@ function create(el, api) {
     if (at !== viewAt) {
       viewAt = at
       const sp = SPACES[at]
-      view.innerHTML = `<svg viewBox="0 0 100 100" preserveAspectRatio="xMidYMid slice" class="mk-scene live" style="${tintStyle(at)}">${scene(at)}${townsfolk(at)}</svg>` +
-        `<div class="mk-caption" style="${tintStyle(at)}">${sp.group ? "<i></i>" : ""}${esc(sp.name)}</div>`
+      // The space's icon, large and gently moving, on its street colour.
+      view.innerHTML = `<div class="mk-stage" style="${tileStyle(at)}"><svg viewBox="${VIEWBOX}" class="mk-big live">${ICONS[sp.name] || ""}</svg>` +
+        `<div class="mk-caption">${sp.group ? `<i></i>${esc(GROUPS[sp.group].name)} · ` : ""}${esc(sp.name)}</div></div>`
+      layoutView()
     }
     view.classList.toggle("flip", centre.classList.contains("flip"))
-    setLook()
   }
-
-  // Day, dusk or night pictures, from the Pictures setting.
-  let look = null
-  function setLook() {
-    const next = sceneLook(gamePrefs("market").scenes || "theme", R.round(s))
-    if (next === look) return
-    if (look) el.classList.remove(look)
-    if (next) el.classList.add(next)
-    look = next
+  // Keep the big icon in the room the panel leaves free.
+  function layoutView() {
+    const ui = centre.querySelector(".mk-ui")
+    const room = ui ? Math.max(0.3, 1 - ui.offsetHeight / Math.max(1, centre.offsetHeight) - 0.04) : 0.7
+    view.style.setProperty("--room", room.toFixed(3))
   }
-  // By the clock, the pictures turn to night at six in the evening without a move being made.
-  setInterval(setLook, 60000)
 
   svg.addEventListener("pointerdown", e => {
     if (e.button > 0) return
@@ -363,9 +337,8 @@ function create(el, api) {
 
   // A drawn card, with its picture.
   function cardMarkup(text) {
-    const k = R.CARDS.findIndex(c => c.text === text)
-    const pic = k >= 0 ? `<svg viewBox="4 36 92 62" preserveAspectRatio="xMidYMid slice" class="mk-scene live" aria-hidden="true" style="--tint:var(--sc-c3)">${cardScene(k)}</svg>` : ""
-    return `<blockquote class="mk-card">${pic}<div><span>Town crier</span>${esc(text)}</div></blockquote>`
+    const pic = `<svg viewBox="${VIEWBOX}" aria-hidden="true" style="${tileStyle(SPACES.findIndex(x => x.kind === "crier"))}">${CARD}</svg>`
+    return `<blockquote class="mk-card">${pic}<div><span>Breaking News</span>${esc(text)}</div></blockquote>`
   }
 
   // What just happened, in words.
@@ -375,19 +348,19 @@ function create(el, api) {
     for (const e of s.events) {
       if (e.dice) out.push(`${name(e.side)} rolled ${e.dice[0]} and ${e.dice[1]}.`)
       else if (e.card) card = e.card
-      else if (e.gain && e.why === "cross") out.push(`${name(e.side)} passed the Market Cross: +${e.gain}.`)
-      else if (e.gain && e.why === "fair") out.push(`${name(e.side)} took the Fair Green purse: +${e.gain}.`)
-      else if (e.pay && e.to !== "bank") out.push(`${name(e.from)} paid ${e.to === "pot" ? "the Fair Green" : name(e.to)} ${crowns(e.pay)}.`)
+      else if (e.gain && e.why === "cross") out.push(`${name(e.side)} passed Start: +${e.gain}.`)
+      else if (e.gain && e.why === "fair") out.push(`${name(e.side)} collected the City Park fund: +${e.gain}.`)
+      else if (e.pay && e.to !== "bank") out.push(`${name(e.from)} paid ${e.to === "pot" ? "the City Park fund" : name(e.to)} ${crowns(e.pay)}.`)
       else if (e.bought != null) out.push(`${name(e.side)} bought the ${esc(SPACES[e.bought].name)}.`)
       else if (e.declined != null) out.push(`${name(e.side)} passed on the ${esc(SPACES[e.declined].name)}.`)
       else if (e.built != null) out.push(`${name(e.side)} built on the ${esc(SPACES[e.built].name)}.`)
       else if (e.sold != null) out.push(`${name(e.side)} sold an upgrade on the ${esc(SPACES[e.sold].name)}.`)
       else if (e.pawned != null) out.push(`${name(e.side)} pawned the ${esc(SPACES[e.pawned].name)}.`)
       else if (e.redeemed != null) out.push(`${name(e.side)} redeemed the ${esc(SPACES[e.redeemed].name)}.`)
-      else if (e.missed) out.push(`${name(e.missed)} sits out a turn in the stocks.`)
+      else if (e.missed) out.push(`${name(e.missed)} sits out a turn in the traffic jam.`)
       else if (e.traded) out.push(`Deal done.`)
       else if (e.refused) out.push(`Offer turned down.`)
-      else if (e.move && e.stocks) out.push(`${name(e.move)} is put in the stocks.`)
+      else if (e.move && e.stocks) out.push(`${name(e.move)} is stuck in the traffic jam.`)
       else if (e.say) out.push(esc(e.say))
     }
     return {lines: out, card}
@@ -405,18 +378,18 @@ function create(el, api) {
         [1, 2, 3].map(l => `<tr${o && s.level[i] === l ? ` class="on"` : ""}><td>${"⌂".repeat(l)} upgrade${l > 1 ? "s" : ""}</td><td>${r(l)}</td></tr>`).join("") +
         `</table><p class="mk-small">Upgrade ${R.buildCost(i)} · pawn for ${R.pawnValue(i)}</p>`
     } else if (sp.kind === "gate") {
-      rows = `<table class="mk-rents">${R.GATE_RENT.map((r, k) => `<tr><td>Owner has ${k + 1} gate${k ? "s" : ""}</td><td>${r}</td></tr>`).join("")}</table>` +
+      rows = `<table class="mk-rents">${R.GATE_RENT.map((r, k) => `<tr><td>Owner has ${k + 1} hub${k ? "s" : ""}</td><td>${r}</td></tr>`).join("")}</table>` +
         `<p class="mk-small">Pawn for ${R.pawnValue(i)}</p>`
     } else if (sp.kind === "mill") {
-      rows = `<p class="mk-small">Rent: twice the dice, or five times the dice if one merchant owns both mills.</p>`
+      rows = `<p class="mk-small">Rent: twice the dice, or five times the dice if one player owns both energy farms.</p>`
     } else {
       const about = {
-        cross: `Collect ${R.PASS_BONUS} crowns each time you pass.`,
-        stocks: "Put in the stocks, you miss your next turn. Just visiting is fine.",
-        fair: `Land here to take the purse: ${crowns(s.pot)} so far.`,
-        sheriff: "Go straight to the stocks.",
-        crier: "Draw a card from the town crier.",
-        toll: "Pay a tenth of your crowns (at least 5) into the Fair Green purse.",
+        cross: `Collect ${R.PASS_BONUS} coins each time you pass.`,
+        stocks: "Stuck here, you miss your next turn. Just passing by is fine.",
+        fair: `Land here to collect the park fund: ${crowns(s.pot)} so far.`,
+        sheriff: "Go straight to the Traffic Jam.",
+        crier: "Draw a Breaking News card.",
+        toll: "Pay a tenth of your coins (at least 5) into the City Park fund.",
       }[sp.kind]
       rows = `<p class="mk-small">${about}</p>`
     }
@@ -439,12 +412,12 @@ function create(el, api) {
 
   function tradeBuilder() {
     const rival = other(s.turn)
-    const stepper = (which, v) => `<div class="mk-step"><button type="button" class="ghost" data-do="cash" data-arg="${which}:-5" aria-label="5 fewer crowns">−</button>` +
-      `<span>${v}</span><button type="button" class="ghost" data-do="cash" data-arg="${which}:5" aria-label="5 more crowns">+</button></div>`
+    const stepper = (which, v) => `<div class="mk-step"><button type="button" class="ghost" data-do="cash" data-arg="${which}:-5" aria-label="5 fewer coins">−</button>` +
+      `<span>${v}</span><button type="button" class="ghost" data-do="cash" data-arg="${which}:5" aria-label="5 more coins">+</button></div>`
     const empty = !trade.give.size && !trade.get.size && !trade.giveCash && !trade.getCash
-    return `<div class="mk-trade"><h3>Offer to ${name(rival)}</h3><p class="mk-small">Tap trades on the board to add them.</p>` +
-      `<div class="mk-sides"><div class="give"><h4>You give</h4><p>${listNames(trade.give) || "No trades"}</p>${stepper("give", trade.giveCash)}</div>` +
-      `<div class="get"><h4>You get</h4><p>${listNames(trade.get) || "No trades"}</p>${stepper("get", trade.getCash)}</div></div>` +
+    return `<div class="mk-trade"><h3>Offer to ${name(rival)}</h3><p class="mk-small">Tap places on the board to add them.</p>` +
+      `<div class="mk-sides"><div class="give"><h4>You give</h4><p>${listNames(trade.give) || "No places"}</p>${stepper("give", trade.giveCash)}</div>` +
+      `<div class="get"><h4>You get</h4><p>${listNames(trade.get) || "No places"}</p>${stepper("get", trade.getCash)}</div></div>` +
       `<div class="mk-actions"><button type="button" class="primary" data-do="send"${empty ? " disabled" : ""}>Send offer</button><button type="button" class="ghost" data-do="cancel-trade">Cancel</button></div></div>`
   }
 
@@ -466,7 +439,7 @@ function create(el, api) {
       const b = (t, label, cls = "") => `<button type="button" class="${cls}" data-do="${t}"${R.check(s, {t}) ? " disabled" : ""}>${label}</button>`
       if (s.over) {
         const line = side => `<p>${name(side)}: worth ${crowns(R.worth(s, side))}</p>`
-        prompt = (s.over.reason === "broke" ? `<p>${name(other(s.over.winner))} ran out of crowns.</p>` : `<p>The market has closed.</p>`) +
+        prompt = (s.over.reason === "broke" ? `<p>${name(other(s.over.winner))} ran out of coins.</p>` : `<p>The city closes for the night.</p>`) +
           `<div class="mk-story">${line("r")}${line("y")}</div>`
       } else if (p && (p.kind === "buy" || p.kind === "offer")) {
         const sp = SPACES[p.s]
@@ -477,7 +450,7 @@ function create(el, api) {
         prompt = `<div class="mk-offer">${dealText(p.give, p.get, s.turn)}</div>`
         btns = b("accept", "Accept", "primary") + b("decline", "Decline", "ghost")
       } else if (s.cash[who] < 0) {
-        prompt = `${name(who)} owes ${crowns(-s.cash[who])}. Sell upgrades or pawn trades (tap them), or give up.`
+        prompt = `${name(who)} owes ${crowns(-s.cash[who])}. Sell upgrades or pawn places (tap them), or give up.`
         btns = b("concede", "Give up", "ghost")
       } else if (s.phase === "roll") {
         prompt = s.turns === 0 ? `${name(who)} goes first.` : `${name(who)} to roll.`
@@ -495,7 +468,7 @@ function create(el, api) {
         prompt = `${name(who)} is playing on the other phone.`
       }
       if (busy) btns = ""
-      const head = `<div class="mk-head"><span>Round ${R.round(s)} of ${R.ROUNDS}</span><span>Fair Green ${s.pot}</span></div>`
+      const head = `<div class="mk-head"><span>Round ${R.round(s)} of ${R.ROUNDS}</span><span>City Park ${s.pot}</span></div>`
       body = head + dice +
         (card && !busy ? cardMarkup(card) : "") +
         (lines.length && !busy ? `<div class="mk-story">${lines.map(l => `<p>${l}</p>`).join("")}</div>` : "") +
@@ -505,6 +478,7 @@ function create(el, api) {
     centre.innerHTML = `<div class="mk-ui">${body}</div>`
     // While a token walks, the big picture waits for it to arrive.
     if (!busy) drawView()
+    layoutView()
   }
 
   let refreshQueued = false
@@ -571,7 +545,7 @@ function create(el, api) {
       box.textContent = ""
       const n = SPACES.filter((_, i) => s.owner[i] === side).length
       box.insertAdjacentHTML("beforeend", `<svg class="mini-disc" viewBox="-28 -68 56 76" aria-hidden="true">${pawnMarkup(side)}</svg>` +
-        `<span class="count">${s.cash[side]} crowns</span><span class="adv">${n} trade${n === 1 ? "" : "s"}, worth ${R.worth(s, side)}</span>`)
+        `<span class="count">${s.cash[side]} coins</span><span class="adv">${n} place${n === 1 ? "" : "s"}, worth ${R.worth(s, side)}</span>`)
       refreshSoon()
     },
     prefsChanged: () => refreshSoon(),
@@ -583,28 +557,23 @@ function resultText(result, saved) {
   const w = R.worth(s, "r")
   const y = R.worth(s, "y")
   if (result.reason !== "rounds") return null
-  if (!result.winner) return `Both merchants are worth ${w} crowns after ${R.ROUNDS} rounds`
+  if (!result.winner) return `Both players are worth ${w} coins after ${R.ROUNDS} rounds`
   const [a, b] = result.winner === "r" ? [w, y] : [y, w]
-  return `Worth ${a} crowns to ${b} after ${R.ROUNDS} rounds`
+  return `Worth ${a} coins to ${b} after ${R.ROUNDS} rounds`
 }
 
 export default {
   id: "market",
-  title: "Market Town",
-  blurb: "Buy trades, charge rent, outdeal your rival.",
+  title: "Downtown",
+  blurb: "Buy places round the city, charge rent, outdeal your rival.",
   sides: ["r", "y"],
   sideNames: {r: "White", y: "Black"},
   aspect: 1,
   features: {clock: false},
-  options: [{
-    id: "scenes", title: "Pictures", default: "theme",
-    help: "By the clock: night from 6 pm to 7 am. Through the game: day, then dusk, then night by the last rounds.",
-    choices: [["theme", "Follow the theme"], ["day", "Day"], ["night", "Night"], ["clock", "By the clock"], ["game", "Through the game"]],
-  }],
-  soundHelp: "Dice, footsteps round the square and coins changing hands.",
+  soundHelp: "Dice, footsteps round the city and coins changing hands.",
   reasons: {
-    rounds: "The market closes after 20 rounds",
-    broke: "Out of crowns",
+    rounds: "The city closes after 20 rounds",
+    broke: "Out of coins",
   },
   create,
   thumbnail,

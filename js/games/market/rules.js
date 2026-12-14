@@ -1,10 +1,12 @@
-// Market Town rules: pure, so the tests and both phones replay the same game.
+// Downtown rules: pure, so the tests and both phones replay the same game.
 // A game is its seed plus the list of actions taken; the state is rebuilt by replaying them,
 // so dice and cards come out the same after an undo, a reload or on the other phone.
 //
-// Two merchants walk round the town square buying trades. Land on a rival's trade and you
-// pay them; own a whole street and you can build it up. Turn down a trade and your rival
-// may buy it instead. After 20 rounds the richer merchant wins, unless one goes broke first.
+// Two players go round the city buying places. Land on a rival's place and you pay them;
+// own a whole street and you can build it up. Turn down a place and your rival may buy it
+// instead. After 20 rounds the richer player wins, unless one goes broke first.
+// (Internal kinds keep their first names: cross = Start, stocks = Traffic Jam, fair = City Park,
+// sheriff = Wrong Turn, crier = Breaking News, toll = Parking Fine, gate = transport, mill = energy.)
 
 export const SIDES = ["r", "y"]
 export const ROUNDS = 20
@@ -15,57 +17,57 @@ export const other = s => (s === "r" ? "y" : "r")
 
 /** Streets: a full set doubles the rent and lets you build. build: cost of one upgrade. */
 export const GROUPS = {
-  bakers: {name: "Bakers' Lane", tint: "yellow", build: 8},
-  tanners: {name: "Tanners' Row", tint: "orange", build: 8},
-  smiths: {name: "Smiths' Yard", tint: "red", build: 12},
-  weavers: {name: "Weavers' Walk", tint: "purple", build: 12},
-  brewers: {name: "Brewers' Street", tint: "green", build: 16},
-  guild: {name: "Guild Square", tint: "blue", build: 16},
+  oldtown: {name: "Old Town", tint: "yellow", build: 8},
+  shopping: {name: "Shopping Street", tint: "orange", build: 8},
+  downtown: {name: "Downtown", tint: "red", build: 12},
+  centre: {name: "City Centre", tint: "purple", build: 12},
+  beach: {name: "Beachfront", tint: "blue", build: 16},
+  villas: {name: "Villa Hill", tint: "green", build: 16},
 }
 
 const trade = (name, group, price) => ({kind: "trade", name, group, price})
 const gate = name => ({kind: "gate", name, price: 25})
-const crier = {kind: "crier", name: "Town Crier"}
-// 32 spaces, 8 to a side; corners at 0, 8, 16 and 24, a city gate in the middle of each side.
+const crier = {kind: "crier", name: "Breaking News"}
+// 32 spaces, 8 to a side; corners at 0, 8, 16 and 24, a transport hub in the middle of each side.
 export const SPACES = [
-  {kind: "cross", name: "Market Cross"},
-  trade("Bread stall", "bakers", 12),
+  {kind: "cross", name: "Start"},
+  trade("Corner Shop", "oldtown", 12),
   crier,
-  trade("Pie shop", "bakers", 12),
-  gate("South Gate"),
-  trade("Bakehouse", "bakers", 14),
-  {kind: "toll", name: "Bridge Toll"},
-  trade("Cobbler", "tanners", 18),
-  {kind: "stocks", name: "The Stocks"},
-  trade("Tannery", "tanners", 18),
-  {kind: "mill", name: "Watermill", price: 30},
-  trade("Saddler", "tanners", 20),
-  gate("West Gate"),
-  trade("Farrier", "smiths", 22),
-  trade("Blacksmith", "smiths", 22),
-  trade("Armourer", "smiths", 24),
-  {kind: "fair", name: "Fair Green"},
-  trade("Dyer", "weavers", 26),
+  trade("Bakery", "oldtown", 12),
+  gate("Train Station"),
+  trade("Café", "oldtown", 14),
+  {kind: "toll", name: "Parking Fine"},
+  trade("Bookshop", "shopping", 18),
+  {kind: "stocks", name: "Traffic Jam"},
+  trade("Fashion Store", "shopping", 18),
+  {kind: "mill", name: "Solar Farm", price: 30},
+  trade("Shoe Shop", "shopping", 20),
+  gate("Bus Station"),
+  trade("Supermarket", "downtown", 22),
+  trade("Cinema", "downtown", 22),
+  trade("Gym", "downtown", 24),
+  {kind: "fair", name: "City Park"},
+  trade("Restaurant", "centre", 26),
   crier,
-  trade("Weaver", "weavers", 26),
-  gate("North Gate"),
-  trade("Tailor", "weavers", 28),
-  {kind: "mill", name: "Windmill", price: 30},
-  trade("Alehouse", "brewers", 30),
-  {kind: "sheriff", name: "Sheriff"},
-  trade("Brewery", "brewers", 30),
-  trade("Inn", "brewers", 32),
+  trade("Hotel", "centre", 26),
+  gate("Ferry Port"),
+  trade("Shopping Mall", "centre", 28),
+  {kind: "mill", name: "Wind Farm", price: 30},
+  trade("Beach Bar", "beach", 30),
+  {kind: "sheriff", name: "Wrong Turn"},
+  trade("Surf Shop", "beach", 30),
+  trade("Marina", "beach", 32),
   crier,
-  gate("East Gate"),
-  trade("Goldsmith", "guild", 35),
-  trade("Moneylender", "guild", 35),
-  trade("Guildhall", "guild", 40),
+  gate("Airport"),
+  trade("Garden Villa", "villas", 35),
+  trade("Pool Villa", "villas", 35),
+  trade("Sea-View Villa", "villas", 40),
 ]
 export const N = SPACES.length
 export const STOCKS = SPACES.findIndex(s => s.kind === "stocks")
 export const ownable = i => SPACES[i] && ["trade", "mill", "gate"].includes(SPACES[i].kind)
-const GUILDHALL = SPACES.findIndex(s => s.name === "Guildhall")
-/** Rent at a city gate, by how many gates the owner holds. */
+const TOP_VILLA = SPACES.findIndex(s => s.name === "Sea-View Villa")
+/** Rent at a transport hub, by how many hubs the owner holds. */
 export const GATE_RENT = [4, 8, 16, 30]
 export const groupOf = g => SPACES.map((s, i) => i).filter(i => SPACES[i].group === g)
 
@@ -77,19 +79,19 @@ export const redeemCost = i => Math.ceil(pawnValue(i) * 1.1)
 export const buildCost = i => GROUPS[SPACES[i].group].build
 
 export const CARDS = [
-  {text: "Market day: the guild pays you 15 crowns.", gain: 15},
-  {text: "Your cart loses a wheel. Pay 8 crowns to the Fair Green.", pay: 8},
-  {text: "A pilgrim buys your wares. Collect 10 crowns from your rival.", fromRival: 10},
-  {text: "You lose a wager at the inn. Pay your rival 10 crowns.", toRival: 10},
-  {text: `Walk to the Market Cross and collect ${PASS_BONUS} crowns.`, goto: 0},
-  {text: "Ride to the nearest mill.", nearest: "mill"},
-  {text: "Take the road to the nearest city gate.", nearest: "gate"},
-  {text: "The sheriff's men march you to the stocks.", stocks: true},
-  {text: "Repairs: pay 3 crowns for each upgrade you own.", repairs: 3},
+  {text: "Bonus day: your company pays you 15 coins.", gain: 15},
+  {text: "Flat tyre. Pay 8 coins into the City Park fund.", pay: 8},
+  {text: "A tourist loves your place. Collect 10 coins from your rival.", fromRival: 10},
+  {text: "You lose a bet on the match. Pay your rival 10 coins.", toRival: 10},
+  {text: `Head back to Start and collect ${PASS_BONUS} coins.`, goto: 0},
+  {text: "Take a tour of the nearest energy farm.", nearest: "mill"},
+  {text: "Catch a ride to the nearest transport hub.", nearest: "gate"},
+  {text: "Wrong lane! You're stuck in the Traffic Jam.", stocks: true},
+  {text: "Repairs: pay 3 coins for each upgrade you own.", repairs: 3},
   {text: "Go back three spaces.", back: 3},
-  {text: "You are summoned to the Guildhall.", goto: GUILDHALL},
-  {text: "You find a purse on the road. Collect 12 crowns.", gain: 12},
-  {text: "Tithe: pay a tenth of your crowns to the Fair Green.", tithe: true},
+  {text: "You're invited to the Sea-View Villa.", goto: TOP_VILLA},
+  {text: "You find a wallet on the street. Collect 12 coins.", gain: 12},
+  {text: "Taxes: pay a tenth of your coins into the City Park fund.", tithe: true},
 ]
 
 /* ---------- Randomness ---------- */
@@ -277,7 +279,7 @@ export function check(s, a) {
       return null
     case "buy":
       if (!p || (p.kind !== "buy" && p.kind !== "offer")) return "Nothing to buy"
-      return s.cash[actor(s)] >= SPACES[p.s].price ? null : "Not enough crowns"
+      return s.cash[actor(s)] >= SPACES[p.s].price ? null : "Not enough coins"
     case "pass":
       return p && (p.kind === "buy" || p.kind === "offer") ? null : "Nothing to pass on"
     case "end":
@@ -290,7 +292,7 @@ export function check(s, a) {
       if (!owns(s, me, g)) return "Own the whole street first"
       if (groupOf(g).some(i => s.pawned[i])) return "Redeem the street first"
       if (s.level[a.s] >= MAX_LEVEL) return "Built up already"
-      return s.cash[me] >= buildCost(a.s) ? null : "Not enough crowns"
+      return s.cash[me] >= buildCost(a.s) ? null : "Not enough coins"
     }
     case "sell":
       if (p) return "Not now"
@@ -302,7 +304,7 @@ export function check(s, a) {
     case "redeem":
       if (p) return "Not now"
       if (!mine(a.s) || !s.pawned[a.s]) return "Not pawned"
-      return s.cash[me] >= redeemCost(a.s) ? null : "Not enough crowns"
+      return s.cash[me] >= redeemCost(a.s) ? null : "Not enough coins"
     case "offer": {
       if (p) return "Not now"
       const side = (d, who) => d && Number.isInteger(d.cash) && d.cash >= 0 && d.cash <= Math.max(0, s.cash[who]) && Array.isArray(d.spaces) &&
@@ -413,7 +415,7 @@ function nextTurn(s) {
   s.dice = null
   s.phase = "roll"
   let next = other(s.turn)
-  // A merchant in the stocks misses one turn (if both are, they each miss one).
+  // A player stuck in the traffic jam misses one turn (if both are, they each miss one).
   for (let k = 0; k < 2 && s.stocks[next]; k++) {
     s.stocks[next] = false
     s.turns += 1

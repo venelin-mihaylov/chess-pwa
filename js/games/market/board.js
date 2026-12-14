@@ -2,9 +2,18 @@
 // Space 0 (Market Cross) is the bottom-right corner; play runs clockwise: left along the
 // bottom, up the left side, right along the top, down the right side.
 import {SPACES, GROUPS, N} from "./rules.js"
-import {glyph} from "./glyphs.js"
-import {scene, tintStyle, cellSign} from "./scenes.js"
-export {glyph}
+import {ICONS, VIEWBOX} from "./icons.js"
+
+/** A space's street colour for its icon, as a style attribute (neutral grey for the other spaces). */
+export function tileStyle(i) {
+  const gr = SPACES[i].group
+  const t = gr ? `var(--mk-${GROUPS[gr].tint})` : "var(--ic-neutral)"
+  return `--tint:${t};--ic-tint:${t};--ic-tint-2:color-mix(in oklab,${t} 45%,var(--ic-base))`
+}
+
+/** Space i's icon as a nested SVG at (x, y), size w × h. */
+export const iconMarkup = (i, x, y, w, h, cls = "mk-icon") =>
+  `<svg class="${cls}" x="${x}" y="${y}" width="${w}" height="${h}" viewBox="${VIEWBOX}" style="${tileStyle(i)}">${ICONS[SPACES[i].name] || ""}</svg>`
 
 export const SIZE = 1000
 export const CORNER = 150
@@ -34,11 +43,9 @@ export const centreOf = i => {
   return {x: c.x + c.w / 2, y: c.y + c.h / 2}
 }
 
-
-
-/** The board's fixed parts: spaces, street colours, pictures, prices and corner names. */
+/** Width of the street-colour band on a tile's inner edge. */
 export const BAND = 34
-/** The part of space i that shows its picture: all of it, less the street band. */
+/** The part of space i inside its street band. */
 function picArea(c, bw) {
   switch (c.edge) {
     case "bottom": return {x: c.x, y: c.y + bw, w: c.w, h: c.h - bw}
@@ -49,11 +56,19 @@ function picArea(c, bw) {
   }
 }
 
-/**
- * The board's fixed parts. pictures: each space shows its illustrated scene (the game board);
- * without, a line picture (small boards). wash: also tint each street space in its colour.
- */
-export function boardMarkup({band: bw = BAND, wash = false, pictures = false} = {}) {
+/** Where space i's icon sits: centred in the tile, raised to leave room for the price or name. */
+function iconBox(i) {
+  const sp = SPACES[i]
+  const c = cell(i)
+  const corner = c.edge === "corner"
+  const a = picArea(c, sp.group ? BAND : 0)
+  const size = corner ? 92 : Math.min(a.w, a.h) * 0.7
+  const lift = sp.price || corner ? (corner ? 12 : 13) : 0
+  return {x: a.x + (a.w - size) / 2, y: a.y + (a.h - size) / 2 - lift, size}
+}
+
+/** The board's fixed parts: a calm tile per space, tinted by its street, with its icon and price. */
+export function boardMarkup({band: bw = BAND} = {}) {
   let out = `<rect class="mk-bg" width="${SIZE}" height="${SIZE}" rx="18"/>` +
     `<rect class="mk-square" x="${INNER.x}" y="${INNER.y}" width="${INNER.w}" height="${INNER.h}"/>`
   for (let i = 0; i < N; i++) {
@@ -61,28 +76,14 @@ export function boardMarkup({band: bw = BAND, wash = false, pictures = false} = 
     const c = cell(i)
     const corner = c.edge === "corner"
     const gw = sp.group ? bw : 0
-    out += `<g class="mk-space ${sp.kind}" data-i="${i}">`
+    const a = picArea(c, gw)
+    out += `<g class="mk-space ${sp.kind}" data-i="${i}" style="${tileStyle(i)}">`
     out += `<rect class="mk-cell" x="${c.x}" y="${c.y}" width="${c.w}" height="${c.h}"/>`
-    if (pictures) {
-      const a = picArea(c, gw)
-      out += `<svg class="mk-pic" x="${a.x}" y="${a.y}" width="${a.w}" height="${a.h}" viewBox="0 0 100 100" preserveAspectRatio="xMidYMid slice" style="${tintStyle(i)}">${scene(i)}${cellSign(i)}</svg>`
-      const label = sp.price ? String(sp.price) : corner ? sp.name.replace(/^The /, "") : ""
-      if (label) {
-        const pw = corner ? label.length * 13 + 20 : 46
-        const py = a.y + a.h - 34
-        out += `<rect class="mk-plaque" x="${a.x + a.w / 2 - pw / 2}" y="${py}" width="${pw}" height="28" rx="9"/>` +
-          `<text class="mk-plaque-t" x="${a.x + a.w / 2}" y="${py + 20.5}">${label}</text>`
-      }
-      out += `<rect class="mk-frame" x="${c.x}" y="${c.y}" width="${c.w}" height="${c.h}"/>`
-    } else {
-      if (sp.group && wash) out += `<rect class="mk-wash t-${GROUPS[sp.group].tint}" x="${c.x}" y="${c.y}" width="${c.w}" height="${c.h}"/>`
-      const s = corner ? 1.5 : 1.05
-      const gx = c.x + c.w / 2 - 30 * s
-      const gy = c.y + c.h / 2 - 30 * s - (corner ? 10 : sp.price ? 8 : 0) + bandShift(c, gw / 2)
-      out += `<g class="mk-glyph" transform="translate(${gx} ${gy}) scale(${s})">${glyph(sp.name)}</g>`
-      if (sp.price) out += `<text class="mk-price" x="${c.x + c.w / 2}" y="${gy + 30 * s + 50}">${sp.price}</text>`
-      if (corner) out += `<text class="mk-corner" x="${c.x + c.w / 2}" y="${c.y + c.h - 16}">${sp.name.replace(/^The /, "")}</text>`
-    }
+    if (sp.group) out += `<rect class="mk-tile" x="${a.x}" y="${a.y}" width="${a.w}" height="${a.h}"/>`
+    const label = sp.price ? String(sp.price) : corner ? sp.name : ""
+    const {x: ix, y: iy, size} = iconBox(i)
+    out += iconMarkup(i, ix, iy, size, size)
+    if (label) out += `<text class="${corner ? "mk-corner" : "mk-price"}" x="${a.x + a.w / 2}" y="${iy + size + (corner ? 26 : 25)}">${label}</text>`
     if (sp.group) out += band(c, `mk-band t-${GROUPS[sp.group].tint}`, bw)
     out += `</g>`
   }
@@ -97,7 +98,6 @@ function band(c, cls, t) {
   }[c.edge]
   return `<rect class="${cls}" x="${r[0]}" y="${r[1]}" width="${r[2]}" height="${r[3]}"/>`
 }
-const bandShift = (c, d) => (c.edge === "bottom" ? d : c.edge === "top" ? -d : 0)
 
 /** Owner marks, pawn shading and upgrades for the current state. */
 export function ownershipMarkup(s) {
@@ -107,10 +107,10 @@ export function ownershipMarkup(s) {
     if (!o) continue
     const c = cell(i)
     if (s.pawned[i]) out += `<rect class="mk-pawned" x="${c.x}" y="${c.y}" width="${c.w}" height="${c.h}"/>`
-    // The owner's disc in a corner of the picture, away from the street band.
+    // The owner's disc in a corner of the tile, away from the street band.
     const a = picArea(c, SPACES[i].group ? BAND : 0)
-    const ox = c.edge === "right" ? a.x + a.w - 19 : a.x + 19
-    out += `<g transform="translate(${ox} ${a.y + 19})"><circle class="mk-plaque mk-ownring" r="16"/>${tokenMarkup(o, 0.33)}</g>`
+    const ox = c.edge === "right" ? a.x + a.w - 16 : a.x + 16
+    out += `<g transform="translate(${ox} ${a.y + 16})">${tokenMarkup(o, 0.3)}</g>`
     for (let k = 0; k < s.level[i]; k++) {
       // Little houses on the street band.
       const along = c.edge === "bottom" || c.edge === "top"
@@ -125,12 +125,13 @@ export function ownershipMarkup(s) {
 
 /** Where a token stands on space i (two tokens on one space stand side by side). */
 export function tokenAt(i, side, both) {
-  const p = centreOf(i)
   const c = cell(i)
   const d = both ? (side === "r" ? -23 : 23) : 0
   const vertical = c.edge === "left" || c.edge === "right"
-  // Pawns stand side by side; on the side rows the space is wide enough for that too.
-  return {x: p.x + d * (vertical ? 1.2 : 1), y: p.y + (c.edge === "corner" ? 18 : 0) + 26}
+  // Pawns stand side by side (the side rows are wide enough too), feet at the foot of the icon,
+  // so the price below stays readable.
+  const b = iconBox(i)
+  return {x: b.x + b.size / 2 + d * (vertical ? 1.2 : 1), y: b.y + b.size - 4}
 }
 
 // The players are white (side "r", who moves first) and black (side "y"): standing pawns on the board,
