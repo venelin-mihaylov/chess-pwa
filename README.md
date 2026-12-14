@@ -10,8 +10,8 @@ Built on:
 - [chess.js](https://github.com/jhlywa/chess.js) 1.4.0 (BSD-2): chess rules, legal moves, check/mate/draw detection, PGN
 - [cm-chessboard](https://github.com/shaack/cm-chessboard) 8.15.8 (MIT): chess board, touch input (tap or drag), move markers, promotion dialog, piece rotation
 - [rapid-draughts](https://github.com/loks0n/rapid-draughts) 1.0.6 (MIT): checkers rules (English draughts, WCDF ruleset)
-- Staunty piece set from lichess (CC BY-NC-SA 4.0, so non-commercial use only)
-- Outline pieces on the Midnight board: lichess cburnett set (Colin M.L. Burnett, GPLv2+) redrawn as line art
+- Maestro piece set from lichess by sadsnake1 (CC BY-NC-SA 4.0, so non-commercial use only), recoloured by
+  `tools/piece-sprite.py` so the pieces take their colours from the board theme (line drawings on Midnight)
 - Fraunces font (SIL OFL)
 - [qrcode-generator](https://github.com/kazuhikoarase/qrcode-generator) 2.0.4 (MIT): QR codes for pairing two phones
 - [jsQR](https://github.com/cozmo/jsQR) 1.4.0 (Apache-2.0): reads QR codes from the camera where the browser has no built-in detector

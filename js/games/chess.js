@@ -15,8 +15,8 @@ const other = c => (c === "w" ? "b" : "w")
 
 /* ---------- Piece sprite ---------- */
 
-/** Piece set per board: the true-black Midnight board uses outline-only pieces. */
-const piecesFor = boardId => (boardId === "midnight" ? "cburnett-outline" : "staunty")
+/** Maestro pieces, coloured by the board; the true-black Midnight board has them as line drawings. */
+const piecesFor = boardId => (boardId === "midnight" ? "maestro-outline" : "maestro")
 
 // cm-chessboard copies the piece sprite into one hidden div and every piece (board,
 // captured row, promotion picker, previews) is a <use href="#wk"> into it. Swapping that

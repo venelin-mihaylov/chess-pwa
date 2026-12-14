@@ -424,6 +424,16 @@ button { font: inherit; color: inherit; }
 }
 /* Every piece drawing (board, captured row, promotion picker, save thumbnails) is a
    <use href="#wX"/"#bX"> into the sprite, so one rule per colour themes them all. */
+/* Chess piece colours, taken from the board's squares (see tools/piece-sprite.py): white pieces in ivory with
+   ink lines, black pieces in ebony with highlights. Declared on every scope so swatches get their own. */
+:root, [class^="bd-"], [class*=" bd-"] {
+  --pw-hi: color-mix(in oklab, var(--sq-light) 25%, #fff);
+  --pw-lo: color-mix(in oklab, var(--sq-dark) 25%, #161616);
+  --pb-lo: color-mix(in oklab, var(--sq-dark) 30%, #121212);
+  --pb-hi: color-mix(in oklab, var(--sq-light) 50%, #fff);
+}
+/* Midnight: line drawings, white lines for White and red for Black (the outline sprite). */
+:root[data-board="midnight"], .bd-midnight { --pw-hi: #000; --pw-lo: var(--pc-w); --pb-lo: #000; --pb-hi: var(--pc-b); }
 use[href^="#w"] { filter: var(--piece-w); color: var(--pc-w, #f2f2f2); }
 use[href^="#b"] { filter: var(--piece-b); color: var(--pc-b, #e06c5a); }
 /* (color only matters for the outline piece set, whose lines are drawn in currentColor) */
