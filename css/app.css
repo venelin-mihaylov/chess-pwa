@@ -1086,7 +1086,17 @@ svg.moles .mo-eye { fill: var(--mo-eye); }
 .mk-board .mk-pick { fill: none; stroke: var(--brass); stroke-width: 7; pointer-events: none; }
 .mk-board .mk-pick.give { stroke: var(--mk-ink); stroke-dasharray: 14 9; }
 .mk-board .mk-marks, .mk-board .mk-owners, .mk-board .mk-token { pointer-events: none; }
-.mk-board .mk-token.to-move { filter: drop-shadow(0 0 5px var(--brass)); }
+.mk-board .mk-token.to-move { filter: drop-shadow(0 0 4px var(--brass)) drop-shadow(0 0 9px var(--brass)); }
+/* The players' pawns: a halo in the opposite colour keeps them clear of any picture. */
+.mk-pawn .shadow { fill: rgba(0, 0, 0, 0.45); }
+.mk-pawn .halo > * { stroke-width: 13; stroke-linejoin: round; }
+.mk-pawn .fill > * { stroke-width: 4.5; stroke-linejoin: round; }
+.mk-pawn.w .halo > * { fill: #111; stroke: #111; }
+.mk-pawn.w .fill > * { fill: #fbf7ee; stroke: #111; }
+.mk-pawn.b .halo > * { fill: #fbf7ee; stroke: #fbf7ee; }
+.mk-pawn.b .fill > * { fill: #18161b; stroke: #fbf7ee; }
+.mk-pawn .shine { fill: none; stroke: rgba(255, 255, 255, 0.75); stroke-width: 3; stroke-linecap: round; }
+.mk-pawn.b .shine { stroke: rgba(255, 255, 255, 0.4); }
 .mk-board .pc .disc { stroke-width: calc(var(--disc-edge-w) * 1.6); }
 .t-yellow { fill: var(--mk-yellow); --tint: var(--mk-yellow); }
 .t-orange { fill: var(--mk-orange); --tint: var(--mk-orange); }

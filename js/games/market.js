@@ -4,7 +4,7 @@
 // The rules live in market/rules.js (pure); this file draws the board and takes the input.
 import {svgEl, animate} from "../grid-board.js"
 import * as R from "./market/rules.js"
-import {SIZE, INNER, boardMarkup, ownershipMarkup, tokenAt, tokenMarkup, cell} from "./market/board.js"
+import {SIZE, INNER, boardMarkup, ownershipMarkup, tokenAt, pawnMarkup, cell} from "./market/board.js"
 import {scene, tintStyle, paletteCss, sceneDefs, townsfolk, cardScene} from "./market/scenes.js"
 import {gamePrefs} from "../theme.js"
 
@@ -55,7 +55,7 @@ function miniBoard(s, cls = "") {
   return `<svg class="mini mk-board ${cls}" viewBox="0 0 ${SIZE} ${SIZE}" aria-hidden="true">${boardMarkup()}<g>${ownershipMarkup(s)}</g>` +
     `<g class="mk-tokens">${["r", "y"].map(side => {
       const p = tokenAt(s.pos[side], side, s.pos.r === s.pos.y)
-      return `<g transform="translate(${p.x} ${p.y})">${tokenMarkup(side)}</g>`
+      return `<g transform="translate(${p.x} ${p.y})">${pawnMarkup(side, 1.1)}</g>`
     }).join("")}</g></svg>`
 }
 
@@ -145,7 +145,7 @@ function create(el, api) {
   const tokens = {}
   for (const side of ["r", "y"]) {
     tokens[side] = svgEl("g", {class: "mk-token"}, svg)
-    tokens[side].innerHTML = tokenMarkup(side)
+    tokens[side].innerHTML = pawnMarkup(side)
   }
   // The middle of the board: a big moving picture of the place in play, with the panel over it.
   const view = document.createElement("div")
@@ -570,7 +570,7 @@ function create(el, api) {
     info(side, box) {
       box.textContent = ""
       const n = SPACES.filter((_, i) => s.owner[i] === side).length
-      box.insertAdjacentHTML("beforeend", `<svg class="mini-disc" viewBox="-50 -50 100 100" aria-hidden="true">${tokenMarkup(side, 1)}</svg>` +
+      box.insertAdjacentHTML("beforeend", `<svg class="mini-disc" viewBox="-28 -68 56 76" aria-hidden="true">${pawnMarkup(side)}</svg>` +
         `<span class="count">${s.cash[side]} crowns</span><span class="adv">${n} trade${n === 1 ? "" : "s"}, worth ${R.worth(s, side)}</span>`)
       refreshSoon()
     },

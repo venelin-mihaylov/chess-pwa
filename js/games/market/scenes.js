@@ -23,6 +23,7 @@ const PAL = {
   water: ["#4d9be6", "#0b5e65"], waterlt: ["#8fd3ff", "#0eaf9b"], fire: ["#fb6b1d", "#fb6b1d"], flame: ["#f9c22b", "#fbff86"],
   glass: ["#323353", "#fbb954"], glasslt: ["#4d65b4", "#fbff86"], door: ["#6e2727", "#2e222f"], smoke: ["#c7dcd0", "#7f708a"],
   bread: ["#e6904e", "#cd683d"], hide: ["#e6904e", "#9e4539"], skin: ["#fca790", "#cf657f"],
+  sign: ["#ffffff", "#2e222f"], signink: ["#2e222f", "#fbb954"],
   c1: ["#e83b3b", "#e83b3b"], c2: ["#4d9be6", "#4d9be6"], c3: ["#f9c22b", "#f9c22b"], c4: ["#1ebc73", "#1ebc73"],
   c5: ["#a884f3", "#a884f3"], c6: ["#f68181", "#f68181"],
 }
@@ -49,6 +50,7 @@ ${light}{${set(0)}}${show(light, "day", "night")}${tint(light, 100)}
 const DUSK = {
   skytop: "#484a77", sky: "#f57d4a", haze: "#fca790", far: "#7a3045", far2: "#9e4539",
   glass: "#fbb954", glasslt: "#fbff86", flame: "#fbff86", water: "#4d65b4", waterlt: "#f68181",
+  sign: "#2e222f", signink: "#fbb954",
 }
 
 /** Shared gradients (one copy per page): light, shade, glows, glass, water. Stops use the palette. */
@@ -897,3 +899,17 @@ export function cardScene(k) {
   return cardCache.get(k)
 }
 export const CARD_COUNT = CARD_ART.length
+
+/**
+ * For the small board: a big shop sign over the picture, with the trade's picture on it in a frame of the
+ * street colour, so each trade reads at a glance (the pictures alone look alike at that size).
+ */
+export function cellSign(i) {
+  const sp = SPACES[i]
+  if (sp.kind !== "trade") return ""
+  const x = 19, y = 12, w = 62, h = 54
+  return L(`M${x + 8} 4V${y}M${x + w - 8} 4V${y}`, c("metal"), 1.6) +
+    R(x - 1, y - 1, w + 2, h + 2, "#000", ` rx="8" opacity="0.35"`) +
+    R(x, y, w, h, T, ` rx="8"`) + R(x + 5, y + 5, w - 10, h - 10, c("sign"), ` rx="4.5"`) +
+    `<g transform="translate(${x + w / 2 - 24} ${y + h / 2 - 24}) scale(0.8)" fill="none" stroke="var(--sc-signink)" stroke-width="4.6" stroke-linecap="round" stroke-linejoin="round">${glyph(sp.name)}</g>`
+}

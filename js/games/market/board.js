@@ -3,7 +3,7 @@
 // bottom, up the left side, right along the top, down the right side.
 import {SPACES, GROUPS, N} from "./rules.js"
 import {glyph} from "./glyphs.js"
-import {scene, tintStyle} from "./scenes.js"
+import {scene, tintStyle, cellSign} from "./scenes.js"
 export {glyph}
 
 export const SIZE = 1000
@@ -65,7 +65,7 @@ export function boardMarkup({band: bw = BAND, wash = false, pictures = false} = 
     out += `<rect class="mk-cell" x="${c.x}" y="${c.y}" width="${c.w}" height="${c.h}"/>`
     if (pictures) {
       const a = picArea(c, gw)
-      out += `<svg class="mk-pic" x="${a.x}" y="${a.y}" width="${a.w}" height="${a.h}" viewBox="0 0 100 100" preserveAspectRatio="xMidYMid slice" style="${tintStyle(i)}">${scene(i)}</svg>`
+      out += `<svg class="mk-pic" x="${a.x}" y="${a.y}" width="${a.w}" height="${a.h}" viewBox="0 0 100 100" preserveAspectRatio="xMidYMid slice" style="${tintStyle(i)}">${scene(i)}${cellSign(i)}</svg>`
       const label = sp.price ? String(sp.price) : corner ? sp.name.replace(/^The /, "") : ""
       if (label) {
         const pw = corner ? label.length * 13 + 20 : 46
@@ -129,8 +129,16 @@ export function tokenAt(i, side, both) {
   const c = cell(i)
   const d = both ? (side === "r" ? -23 : 23) : 0
   const vertical = c.edge === "left" || c.edge === "right"
-  return {x: p.x + (vertical ? 0 : d), y: p.y + (vertical ? d : 0) + (c.edge === "corner" ? 18 : 0)}
+  // Pawns stand side by side; on the side rows the space is wide enough for that too.
+  return {x: p.x + d * (vertical ? 1.2 : 1), y: p.y + (c.edge === "corner" ? 18 : 0) + 26}
 }
 
-// The players are white (side "r", who moves first) and black (side "y").
+// The players are white (side "r", who moves first) and black (side "y"): standing pawns on the board,
+// drawn with a halo in the opposite colour so they show on any picture. Feet at (0, 0).
+export const pawnMarkup = (side, scale = 1) => {
+  const body = `<path d="M-19 -3Q-19 -11 0 -12Q19 -11 19 -3Q19 4 0 4Q-19 4-19 -3Z"/><path d="M-14 -8C-12 -22 -5 -30 -6.5 -38H6.5C5 -30 12 -22 14 -8Z"/><ellipse cx="0" cy="-38.5" rx="11.5" ry="3.8"/><circle cx="0" cy="-51" r="12.5"/>`
+  return `<g class="mk-pawn ${side === "r" ? "w" : "b"}" transform="scale(${scale})"><ellipse class="shadow" cx="2" cy="2" rx="24" ry="7"/>` +
+    `<g class="halo">${body}</g><g class="fill">${body}</g><path class="shine" d="M-6 -57a8 8 0 0 1 6 -3.5"/></g>`
+}
+// Owner marks (and small boards) keep the flat disc.
 export const tokenMarkup = (side, scale = 0.52) => `<g class="pc ${side === "r" ? "w" : "b"}"><g transform="scale(${scale})"><circle class="disc" r="39"/><circle class="ring" r="28"/></g></g>`
