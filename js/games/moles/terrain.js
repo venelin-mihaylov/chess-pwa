@@ -9,15 +9,17 @@ export const MAX_W = 1800
 export const M = {AIR: 0, SOIL: 1, ROCK: 2, WOOD: 3, LEAF: 4, ICE: 5, CRYSTAL: 6, CAP: 7, BRICK: 8, BASALT: 9, GRASS: 10, FLOWER: 11, GLOW: 12, ROOT: 13}
 export const solidMat = m => m > 0 && m < 10
 
+// How each map plays. soft: sand breaks falls. slippery: moles slide after walking.
+// weather: what happens every third turn. Mushroom caps are springy wherever they grow.
 export const MAPS = [
   {id: "meadow", name: "Clover Hills"},
-  {id: "dunes", name: "Sunbaked Dunes"},
-  {id: "frost", name: "Frostbite Peaks"},
+  {id: "dunes", name: "Sunbaked Dunes", soft: true, weather: "sandstorm"},
+  {id: "frost", name: "Frostbite Peaks", slippery: true, weather: "blizzard"},
   {id: "grotto", name: "Glowcap Grotto", ceiling: true},
   {id: "isles", name: "Drifting Isles"},
-  {id: "volcano", name: "Cinder Isle", lava: true},
+  {id: "volcano", name: "Cinder Isle", lava: true, weather: "eruption"},
   {id: "fort", name: "Old Fort"},
-  {id: "wreck", name: "Shipwreck Cove"},
+  {id: "wreck", name: "Shipwreck Cove", soft: true},
   {id: "moon", name: "Moon Crater", grav: 0.42, void: true},
 ]
 export const mapInfo = id => MAPS.find(m => m.id === id) || MAPS[0]
@@ -539,7 +541,6 @@ const GEN = {
   },
 
   grotto(T, r, n) {
-    T.ceiling = true
     const ceil = waves(r, T.w, [[0.05, 2], [0.02, 6]])
     const floorH = waves(r, T.w, [[0.07, 1.6], [0.03, 4.5]])
     const base = H * 0.62
@@ -628,7 +629,6 @@ const GEN = {
   },
 
   volcano(T, r, n) {
-    T.lava = true
     T.liquid = H - 46
     const cx = T.w * (0.42 + r() * 0.16)
     const coneW = Math.min(T.w * 0.28, 420)
@@ -709,8 +709,6 @@ const GEN = {
 
   moon(T, r, n) {
     // Low gravity, no sea: fall off and you're lost in space.
-    T.grav = 0.42
-    T.void = true
     T.liquid = H - 26
     const base = H * (0.56 + r() * 0.06)
     const h = waves(r, T.w, [[0.05, 1.5], [0.02, 4], [0.008, 11]])
@@ -736,7 +734,10 @@ const GEN = {
 export function generate(mapId, seed, w, craters = []) {
   w = Math.round(Math.min(MAX_W, Math.max(MIN_W, w)))
   const info = mapInfo(mapId)
-  const T = {w, h: H, seed, map: info.id, mat: new Uint8Array(w * H), burn: new Uint8Array(w * H), liquid: H - 50, ceiling: false, lava: false, falls: [], grav: 1, void: false, vent: null}
+  const T = {
+    w, h: H, seed, map: info.id, mat: new Uint8Array(w * H), burn: new Uint8Array(w * H), liquid: H - 50, falls: [], vent: null,
+    ceiling: !!info.ceiling, lava: !!info.lava, grav: info.grav || 1, void: !!info.void, soft: !!info.soft, slippery: !!info.slippery, weather: info.weather || null,
+  }
   GEN[info.id](T, rng(seed), noise(seed))
   // Nothing is left floating as single specks of decoration.
   for (const [x, y, r] of craters) carve(T, x, y, r)

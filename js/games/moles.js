@@ -8,41 +8,14 @@ import {setupLink} from "../netplay.js"
 import {setupArena} from "../arena.js"
 import {H, M, MAPS, mapInfo, generate, carve, isSolid, solidMat, standSpots, pickSpots, startPositions, rng, MIN_W, MAX_W} from "./moles/terrain.js"
 import {palette, paintTerrain, paintBackground, makeClouds, drawClouds, drawLiquid, drawFalls, drawAmbient, debrisColor} from "./moles/paint.js"
-import {moleLook, drawMole, drawGrave, drawCrate, drawMine, drawShot, drawBubble, drawLabel} from "./moles/sprites.js"
+import {moleLook, drawMole, drawGrave, drawCrate, drawMine, drawShot, drawBubble} from "./moles/sprites.js"
 import {WEAPONS, weapon, CRATE_WEAPONS, HINTS, icon} from "./moles/weapons.js"
+import {TEAMS, PER_TEAM, TURN_SECONDS, GRAV, BODY, R, SUDDEN_DEATH, NAMES, LINES, pick, other, freshAmmo} from "./moles/rules.js"
+import {list, isName, goodScore, cleanG, cleanMole, cleanShot, cleanFx, cleanSound, cleanAim, isPoint, num, str, isWeapon, parseSnap} from "./moles/check.js"
+import * as FX from "./moles/effects.js"
+import {themeColors, drawTag, drawFloat, drawAim, drawHud} from "./moles/hud.js"
 
-const TEAMS = ["a", "b"]
-const PER_TEAM = 4
-const TURN_SECONDS = 45
-const GRAV = 620
-const BODY = 18          // feet to body centre
-const R = 15             // body radius
-const SUDDEN_DEATH = 24  // turns before the water starts rising
 const KEY = {current: "moles.current", match: "moles.match"}
-
-const NAMES = ["Digby", "Clod", "Mabel", "Pip", "Nibs", "Gravel", "Truffle", "Burrows", "Tuppence", "Bramble", "Spud", "Wiggles", "Crumb", "Dusty", "Pebble", "Loam", "Murphy", "Snuffles", "Biscuit", "Clover", "Mortimer", "Fudge", "Peat", "Humphrey"]
-const LINES = {
-  start: ["My turn!", "Dig in!", "Here goes nothing", "Watch this", "Hold my snout", "Who wants some?", "I'm on it", "Squeak!", "Right then", "Time to shine"],
-  fire: ["Fire!", "Catch!", "Special delivery!", "Incoming!", "Yeet!", "Take that!", "Present for you!"],
-  hurt: ["Ow!", "My snout!", "Rude!", "Ouch!", "Hey!", "Not the helmet!", "Oof!", "That stings"],
-  big: ["Aaargh!", "That's gonna leave a mark", "My whiskers!", "Oh, come ON"],
-  die: ["Tell mum I dug well", "Bye!", "I regret nothing", "Avenge meee", "Worth it", "Tunnel... of... light"],
-  drown: ["Blub blub", "Can't swim!", "Glub!"],
-  lava: ["Hot hot hot!", "Toasty!", "Ow ow ow!"],
-  oops: ["Oops", "Meant that", "Whoops!", "Nobody saw that"],
-  sorry: ["Sorry!", "My bad!", "Friendly fire!"],
-  gloat: ["Ha!", "Gotcha!", "Bullseye!", "Too easy", "Dug you a grave"],
-  miss: ["Hmm", "Wind did it", "Close enough", "Warning shot"],
-  crate: ["Ooh, shiny!", "Mine!", "Presents!", "Loot!"],
-  hedgehog: ["Go get 'em, Spike!", "Off you pop"],
-  teleportFail: ["Too solid!", "Can't go there"],
-  hurry: ["Hurry up!", "Any day now"],
-  freeze: ["Brrr!", "So... cold...", "Can't feel my snout", "Ice ice baby"],
-  thaw: ["Thawed!", "Warm again", "I'm free!"],
-  burn: ["Hot hot hot!", "My fur's on fire!", "Toasty!", "Stop, drop and dig!"],
-  space: ["Into the void!", "One small step... oops", "See you, space mole", "Wheeee!"],
-}
-const pick = a => a[Math.floor(Math.random() * a.length)]
 const r1 = v => Math.round(v * 10) / 10
 const r2 = v => Math.round(v * 100) / 100
 
@@ -154,36 +127,21 @@ function run() {
   const alive = t => g.moles.filter(m => m.team === t && !m.dead)
   const activeMole = () => g && g.moles.find(m => m.id === g.active && !m.dead)
   const centre = m => ({x: m.x, y: m.y - BODY})
+  const emit = (...parts) => fx.push(...parts.flat())
+  const floatText = (x, y, text, color, big = false) => floats.push({x, y, text, color, t0: clock, big})
+  const banner = (text, color) => floatText(T.w / 2, H * 0.3, text, color, true)
+  // Hold the game a moment (for a line or an animation) before the turn moves on.
+  const linger = secs => later.push({at: clock + secs, fn: () => {}})
+  const matAt = (x, y) => {
+    x = Math.round(x)
+    y = Math.round(y)
+    return x >= 0 && x < T.w && y >= 0 && y < H ? T.mat[y * T.w + x] : 0
+  }
 
   /* ---------- Setup ---------- */
 
-  function readTeamColors() {
-    const cs = getComputedStyle(document.documentElement)
-    const v = n => cs.getPropertyValue(n).trim()
-    pageBg = v("--bg") || "#1d2b28"
-    const team = (fill, edge, df, de) => {
-      fill = rgb(fill || df)
-      edge = rgb(edge || de)
-      // Midnight draws discs as outlines on black: use the bright outline colour instead.
-      if (lum(fill) < 0.12) fill = edge
-      if (lum(edge) > 0.5 && fill === edge) edge = `rgb(${parse(fill).map(c => Math.round(c * 0.55)).join(",")})`
-      return {fill, edge}
-    }
-    teamColors = {a: team(v("--c4-r"), v("--c4-r-edge"), "#d94a3f", "#8a1f18"), b: team(v("--c4-y"), v("--c4-y-edge"), "#f2c230", "#8a6a10")}
-  }
-  const probe = document.createElement("canvas").getContext("2d")
-  function rgb(c) {
-    probe.fillStyle = "#000"
-    probe.fillStyle = c
-    return probe.fillStyle
-  }
-  function parse(c) {
-    if (c.startsWith("#")) return [1, 3, 5].map(i => parseInt(c.slice(i, i + 2), 16))
-    return (c.match(/[\d.]+/g) || [0, 0, 0]).slice(0, 3).map(Number)
-  }
-  function lum(c) {
-    const [r, gg, b] = parse(c)
-    return (0.2126 * r + 0.7152 * gg + 0.0722 * b) / 255
+  function readColors() {
+    ;({pageBg, teams: teamColors} = themeColors())
   }
 
   function paintAll() {
@@ -206,6 +164,13 @@ function run() {
     tctx.putImageData(img, 0, 0, x0, y0, x1 - x0 + 1, y1 - y0 + 1)
   }
 
+  /** Dig a hole and remember it, so the map can be rebuilt from the saved game. */
+  function addCrater(x, y, r) {
+    const c = [Math.round(x), Math.round(y), Math.round(r)]
+    g.craters.push(c)
+    repaint(carve(T, ...c))
+  }
+
   function arenaSize() {
     const cs = getComputedStyle(arena)
     return {
@@ -214,82 +179,82 @@ function run() {
     }
   }
 
+  // Mines, crates and graves from a saved game: dropped in place, and they fall onto the ground.
+  const loose = x => ({...x, vx: 0, vy: 0, air: true})
+  function loadThings(d) {
+    g.mines = d.mines.map(x => loose({...x, armAt: 0, trigger: null}))
+    g.crates = d.crates.map(x => loose({...x, chute: false}))
+    g.graves = d.graves.map(loose)
+  }
+
   function newGame(mapId = gp.map) {
     const seed = (Math.random() * 2 ** 31) >>> 0
-    if (!mapId || mapId === "random" || !MAPS.some(m => m.id === mapId)) mapId = MAPS[Math.floor(Math.random() * MAPS.length)].id
+    if (!mapId || mapId === "random" || !MAPS.some(m => m.id === mapId)) mapId = pick(MAPS).id
     const {w, h} = arenaSize()
     const width = Math.round(Math.min(MAX_W, Math.max(MIN_W, h > 0 ? (H * w) / h : 1400)))
     T = generate(mapId, seed, width)
     const r = rng(seed ^ 0x77)
     const names = [...NAMES].sort(() => r() - 0.5)
     const pos = startPositions(T, PER_TEAM, seed)
-    const moles = pos.map((p, i) => ({id: i, team: p.team, name: names[i], x: p.x, y: p.y, hp: 100, face: p.x < T.w / 2 ? 1 : -1, dead: false, frozen: 0, burn: 0}))
-    const mines = pickSpots(standSpots(T), 3 + Math.floor(r() * 3), r, pos, 90).map(s => ({x: s.x, y: s.y, armAt: 0, trigger: null}))
-    const ammo = {}
-    for (const t of TEAMS) {
-      ammo[t] = {}
-      for (const w of WEAPONS) ammo[t][w.id] = w.ammo === Infinity ? -1 : w.ammo
-    }
     g = {
-      v: 1, map: mapId, seed, width: T.w, craters: [], liquid: T.liquid,
-      moles, graves: [], mines, crates: [],
+      v: 1, map: mapId, seed, width: T.w, craters: [], liquid: T.liquid, liquidTarget: T.liquid,
+      moles: pos.map((p, i) => ({id: i, team: p.team, name: names[i], x: p.x, y: p.y, hp: 100, face: p.x < T.w / 2 ? 1 : -1, dead: false, frozen: 0, burn: 0})),
       turn: r() < 0.5 ? "a" : "b", next: {a: 0, b: 0}, active: null, wind: 0, turnNo: 0,
-      ammo, weapon: {a: "rocket", b: "rocket"}, fuse: {a: 3, b: 3},
-      phase: "aim", timer: TURN_SECONDS, retreat: 0, shotsLeft: 0, result: null, liquidTarget: T.liquid,
+      ammo: freshAmmo(), weapon: {a: "rocket", b: "rocket"}, fuse: {a: 3, b: 3}, result: null,
     }
+    const mines = pickSpots(standSpots(T), 3 + Math.floor(r() * 3), r, pos, 90).map(s => ({x: s.x, y: s.y}))
+    loadThings({mines, crates: [], graves: []})
     prep()
     startTurn(true)
   }
 
   function restore(d) {
     T = generate(d.map, d.seed, d.width, d.craters)
-    g = {
-      ...d,
-      moles: d.moles.map(m => ({...m})),
-      graves: (d.graves || []).map(x => ({...x})),
-      mines: (d.mines || []).map(x => ({...x, armAt: 0, trigger: null})),
-      crates: (d.crates || []).map(x => ({...x, chute: false})),
-      phase: d.result ? "over" : "aim",
-      timer: TURN_SECONDS, retreat: 0, shotsLeft: 0,
-      liquidTarget: d.liquid,
-      dealt: {hit: 0, friendly: false, self: false, kills: 0},
-    }
+    g = {...d, moles: d.moles.map(m => ({...m})), liquidTarget: d.liquid}
+    loadThings({mines: d.mines || [], crates: d.crates || [], graves: d.graves || []})
     T.liquid = g.liquid
+    resetTurn()
     prep()
     snapshot = serialize()
     updateControls()
   }
 
+  // Everything that only lives while the game runs: fresh after a load.
   function prep() {
     shots = []
     later = []
     fx = []
     floats = []
-    aim = null
-    walking = 0
     for (const m of g.moles) {
-      m.vx = m.vy = 0
-      m.air = !m.dead
+      Object.assign(m, {vx: 0, vy: 0, air: !m.dead, talk: null, hurtT: 0, squash: 0, walkT: 0, slip: 0})
       m.pitch = (m.team === "a" ? 560 : 720) + (m.id % 4) * 45
-      m.talk = null
-      m.hurtT = 0
-      m.squash = 0
-      m.walkT = 0
     }
-    for (const x of [...g.graves, ...g.mines, ...g.crates]) { x.vx = x.vy = 0; x.air = true }
-    readTeamColors()
+    readColors()
     paintAll()
     layout()
   }
 
+  // The state that starts every turn the same, wherever it came from.
+  function resetTurn() {
+    Object.assign(g, {
+      phase: g.result ? "over" : "aim", timer: TURN_SECONDS, retreat: 0, shotsLeft: 0,
+      hurried: false, saidAfter: false, statusDone: false, eventDone: false,
+      dealt: {hit: 0, friendly: false, self: false, kills: 0},
+    })
+    aim = null
+    walking = 0
+    jumpQueued = null
+  }
+
   function serialize() {
     const {v, map, seed, width, craters, liquid, turn, next, active, wind, turnNo, ammo, weapon: wp, fuse, result, storm} = g
+    const at = o => ({x: Math.round(o.x), y: Math.round(o.y)})
     return JSON.stringify({
       v, map, seed, width, craters, liquid, turn, next, active, wind, turnNo, ammo, weapon: wp, fuse, result, storm: !!storm,
-      moles: g.moles.map(({id, team, name, x, y, hp, face, dead, frozen, burn}) => ({id, team, name, x: Math.round(x), y: Math.round(y), hp: Math.max(0, Math.round(hp)), face, dead, frozen: frozen || 0, burn: burn || 0})),
-      graves: g.graves.map(({x, y, team}) => ({x: Math.round(x), y: Math.round(y), team})),
-      mines: g.mines.map(({x, y}) => ({x: Math.round(x), y: Math.round(y)})),
-      crates: g.crates.map(({x, y, kind, item}) => ({x: Math.round(x), y: Math.round(y), kind, item})),
+      moles: g.moles.map(({id, team, name, hp, face, dead, frozen, burn, ...m}) => ({id, team, name, ...at(m), hp: Math.max(0, Math.round(hp)), face, dead, frozen: frozen || 0, burn: burn || 0})),
+      graves: g.graves.map(x => ({...at(x), team: x.team})),
+      mines: g.mines.map(at),
+      crates: g.crates.map(x => ({...at(x), kind: x.kind, item: x.item})),
     })
   }
 
@@ -300,43 +265,29 @@ function run() {
   /* ---------- Turns ---------- */
 
   function startTurn(first = false) {
-    if (!first) g.turn = g.turn === "a" ? "b" : "a"
-    const list = g.moles.filter(m => m.team === g.turn)
+    if (!first) g.turn = other(g.turn)
+    const team = g.moles.filter(m => m.team === g.turn)
     // Frozen moles sit this turn out; if the whole team is frozen, the ice breaks.
-    if (!list.some(m => !m.dead && !m.frozen)) for (const m of list) if (m.frozen) thaw(m)
-    for (let k = 0; k < list.length; k++) {
-      const m = list[(g.next[g.turn] + k) % list.length]
+    if (!team.some(m => !m.dead && !m.frozen)) for (const m of team) if (m.frozen) thaw(m)
+    for (let k = 0; k < team.length; k++) {
+      const m = team[(g.next[g.turn] + k) % team.length]
       if (!m.dead && !m.frozen) {
         g.active = m.id
-        g.next[g.turn] = (list.indexOf(m) + 1) % list.length
+        g.next[g.turn] = (team.indexOf(m) + 1) % team.length
         break
       }
     }
-    for (const m of list) {
-      if (m.dead || !m.frozen) continue
-      m.frozen -= 1
-      if (!m.frozen) thaw(m)
-    }
+    for (const m of team) if (!m.dead && m.frozen && !--m.frozen) thaw(m)
     g.turnNo += 1
     g.wind = Math.round((Math.random() * 2 - 1) * 10) / 10 * (T.ceiling ? 0.4 : 1)
-    // A sandstorm every third turn in the dunes: much stronger wind.
-    g.storm = T.map === "dunes" && g.turnNo % 3 === 0
+    // A sandstorm every third turn: much stronger wind.
+    g.storm = T.weather === "sandstorm" && g.turnNo % 3 === 0
     if (g.storm) {
       g.wind = Math.max(-2, Math.min(2, (g.wind < 0 ? -1 : 1) * (1.3 + Math.random() * 0.6)))
-      floats.push({x: T.w / 2, y: H * 0.3, text: "Sandstorm!", color: "#ffd38a", t0: clock, big: true})
+      banner("Sandstorm!", "#ffd38a")
     }
-    g.statusDone = false
-    g.eventDone = false
-    g.phase = "aim"
-    g.timer = TURN_SECONDS
-    g.retreat = 0
-    g.shotsLeft = 0
-    g.hurried = false
-    g.dealt = {hit: 0, friendly: false, self: false, kills: 0}
+    resetTurn()
     if (!usable(g.weapon[g.turn])) g.weapon[g.turn] = "rocket"
-    aim = null
-    walking = 0
-    jumpQueued = null
     const m = activeMole()
     if (m) say(m, pick(LINES.start))
     play("turn")
@@ -346,11 +297,9 @@ function run() {
     updateControls()
   }
 
-  const ammoOf = id => g.ammo[g.turn][id]
   function usable(id) {
-    const w = weapon(id)
-    if (w.sky && T.ceiling) return false
-    const a = ammoOf(id)
+    if (weapon(id).sky && T.ceiling) return false
+    const a = g.ammo[g.turn][id]
     return a === -1 || a > 0
   }
   function spend(id) {
@@ -361,7 +310,6 @@ function run() {
     g.phase = "retreat"
     g.retreat = w.retreat ?? 3
     aim = null
-    updateControls()
   }
 
   function endTurnNow() {
@@ -376,30 +324,30 @@ function run() {
     if (shots.length || later.length) return false
     if (g.moles.some(m => !m.dead && (m.air || Math.abs(m.slip || 0) > 6))) return false
     if (g.mines.some(m => m.air || m.trigger != null)) return false
-    if (g.crates.some(c => c.air)) return false
-    return true
+    return !g.crates.some(c => c.air)
   }
 
+  // Once everything has stopped moving: burns, weather, deaths, a last word, then the next turn.
+  // Each step that starts something returns, and the next settle carries on from there.
   function afterSettle() {
-    // Burning moles smoulder once a turn.
     if (!g.statusDone) {
       g.statusDone = true
       const burning = g.moles.filter(m => !m.dead && m.burn > 0)
       for (const m of burning) {
         m.burn -= 1
         hurt(m, 6, null)
-        for (let i = 0; i < 6; i++) fx.push({type: "fire", x: m.x + (Math.random() - 0.5) * 16, y: m.y - BODY - 10, vx: 0, vy: -40, life: 0, max: 0.4, size: 8 + Math.random() * 6})
+        emit(FX.flameFx(m.x, m.y - BODY - 10))
       }
       if (burning.length) {
         play("ignite")
-        later.push({at: clock + 0.9, fn: () => {}})
+        linger(0.9)
         return
       }
     }
-    // The map's own weather, every third turn.
     if (!g.eventDone) {
       g.eventDone = true
-      if (mapEvent()) return
+      const event = g.turnNo % 3 === 0 && WEATHER[T.weather]
+      if (event && event()) return
     }
     const dying = g.moles.filter(m => !m.dead && m.hp <= 0 && !m.dying)
     if (dying.length) {
@@ -415,10 +363,10 @@ function run() {
     if (shooter && !shooter.dead && !g.saidAfter) {
       g.saidAfter = true
       const d = g.dealt
-      const line = d.kills ? pick(LINES.gloat) : d.self ? pick(LINES.oops) : d.friendly ? pick(LINES.sorry) : d.fired && !d.hit ? pick(LINES.miss) : null
+      const line = d.kills ? LINES.gloat : d.self ? LINES.oops : d.friendly ? LINES.sorry : d.fired && !d.hit ? LINES.miss : null
       if (line) {
-        say(shooter, line, d.kills ? "yay" : "talk")
-        later.push({at: clock + 1.1, fn: () => {}})
+        say(shooter, pick(line), d.kills ? "yay" : "talk")
+        linger(1.1)
         return
       }
     }
@@ -430,70 +378,56 @@ function run() {
     }
     g.phase = "drop"
     g.dropUntil = clock + 6
-    g.saidAfter = false
     if (g.crates.length < 3 && Math.random() < 0.55) spawnCrate()
     if (g.turnNo >= SUDDEN_DEATH) {
-      if (g.turnNo === SUDDEN_DEATH) floats.push({x: T.w / 2, y: H * 0.3, text: "The water is rising!", color: "#4fb3ff", t0: clock, big: true})
+      if (g.turnNo === SUDDEN_DEATH) banner("The water is rising!", "#4fb3ff")
       g.liquidTarget = Math.max(H * 0.3, g.liquid - 16)
     }
   }
 
-  function mapEvent() {
-    if (g.turnNo % 3 !== 0) return false
-    if (T.map === "frost") return blizzard()
-    if (T.map === "volcano") return erupt()
-    return false
-  }
-
-  // Moles out in the open (nothing overhead) may freeze solid and miss their next turn.
-  function blizzard() {
-    floats.push({x: T.w / 2, y: H * 0.3, text: "Blizzard!", color: "#d8ecff", t0: clock, big: true})
-    play("whistle")
-    play("freeze")
-    for (let i = 0; i < 160; i++) {
-      fx.push({type: "drop", x: Math.random() * T.w, y: -10 - Math.random() * 120, vx: g.wind * 120 + 60 * (Math.random() - 0.3), vy: 60 + Math.random() * 120, life: 0, max: 2.2, size: 2 + Math.random() * 2.5, color: "#ffffff"})
-    }
-    const exposed = m => [-8, 0, 8].every(dx => {
-      for (let y = m.y - 40; y > m.y - 260; y -= 6) if (isSolid(T, m.x + dx, y)) return false
-      return true
-    })
-    let n = 0
-    for (const m of g.moles) {
-      if (m.dead || m.frozen || !exposed(m) || Math.random() > 0.6) continue
-      later.push({at: clock + 0.6 + n * 0.35, fn: () => {
+  // Weather that happens between turns. Each returns true if it started something.
+  const WEATHER = {
+    // Moles out in the open (nothing overhead) may freeze solid and miss their next turn.
+    blizzard() {
+      banner("Blizzard!", "#d8ecff")
+      play("whistle")
+      play("freeze")
+      emit(FX.snowFx(T.w, g.wind))
+      const open = m => [-8, 0, 8].every(dx => {
+        for (let y = m.y - 40; y > m.y - 260; y -= 6) if (isSolid(T, m.x + dx, y)) return false
+        return true
+      })
+      const hit = g.moles.filter(m => !m.dead && !m.frozen && open(m) && Math.random() < 0.6)
+      hit.forEach((m, n) => later.push({at: clock + 0.6 + n * 0.35, fn: () => {
         if (m.dead) return
         m.frozen = 1
         m.burn = 0
         play("freeze")
         say(m, pick(LINES.freeze), "ouch")
-        sparkle(m.x, m.y - BODY, 14)
-      }})
-      n++
-    }
-    later.push({at: clock + 1.2 + n * 0.35, fn: () => {}})
-    return true
-  }
-
-  // The volcano spits lava bombs that set moles on fire.
-  function erupt() {
-    if (!T.vent) return false
-    floats.push({x: T.w / 2, y: H * 0.3, text: "Eruption!", color: "#ffb02e", t0: clock, big: true})
-    play("rumble")
-    shake = Math.max(shake, 14)
-    const count = 4 + Math.floor(Math.random() * 3)
-    for (let i = 0; i < count; i++) {
-      later.push({at: clock + 0.5 + i * 0.25, fn: () => {
+        emit(FX.sparkleFx(m.x, m.y - BODY, 14))
+      }}))
+      linger(1.2 + hit.length * 0.35)
+      return true
+    },
+    // The volcano spits lava bombs that set moles on fire.
+    eruption() {
+      if (!T.vent) return false
+      banner("Eruption!", "#ffb02e")
+      play("rumble")
+      shake = Math.max(shake, 14)
+      const count = 4 + Math.floor(Math.random() * 3)
+      for (let i = 0; i < count; i++) later.push({at: clock + 0.5 + i * 0.25, fn: () => {
         play("launch")
-        shots.push({kind: "lavabomb", x: T.vent.x + (Math.random() - 0.5) * 30, y: T.vent.y - 8, vx: (Math.random() - 0.5) * 560, vy: -520 - Math.random() * 260, radius: 26, damage: 14, ignite: true, from: null, age: 0, smoke: 0})
+        shots.push({kind: "lavabomb", x: T.vent.x + (Math.random() - 0.5) * 30, y: T.vent.y - 8, vx: (Math.random() - 0.5) * 560, vy: -520 - Math.random() * 260, radius: 26, damage: 14, ignite: true, from: null, age: 0})
       }})
-    }
-    return true
+      return true
+    },
   }
 
   function thaw(m) {
     m.frozen = 0
     play("crack")
-    for (let i = 0; i < 12; i++) fx.push({type: "debris", x: m.x + (Math.random() - 0.5) * 24, y: m.y - BODY + (Math.random() - 0.5) * 30, vx: (Math.random() - 0.5) * 260, vy: -80 - Math.random() * 200, life: 0, max: 1, size: 2 + Math.random() * 3, color: "#cdeeff"})
+    emit(FX.shardFx(m.x, m.y - BODY))
     if (!m.dead) say(m, pick(LINES.thaw), "yay")
   }
 
@@ -503,7 +437,7 @@ function run() {
     if (result !== "draw") {
       match.score[result === "a" ? 0 : 1] += 1
       store(KEY.match, match)
-      for (const m of alive(result)) say(m, pick(["We won!", "Victory!", "Who's the mole now?", "Hooray!"]), "yay")
+      for (const m of alive(result)) say(m, pick(LINES.win), "yay")
     }
     snapshot = serialize()
     save()
@@ -512,6 +446,10 @@ function run() {
       link.send({t: "mo-end", snap: snapshot, score: match.score})
     }
     updateControls()
+    endCard()
+  }
+
+  function endCard() {
     setTimeout(() => {
       playSound("end")
       showCard()
@@ -532,7 +470,7 @@ function run() {
     if (m.frozen) amount = Math.max(1, Math.round(amount / 2))
     m.hp -= amount
     m.hurtT = clock + 0.8
-    floats.push({x: m.x, y: m.y - 54, text: `-${amount}`, color: teamColors[m.team].fill, t0: clock})
+    floatText(m.x, m.y - 54, `-${amount}`, teamColors[m.team].fill)
     const shooter = g.moles.find(x => x.id === by)
     if (shooter) {
       if (shooter.id === m.id) g.dealt.self = true
@@ -543,64 +481,53 @@ function run() {
     if (m.hp > 0) say(m, pick(amount >= 35 ? LINES.big : LINES.hurt), "ouch")
   }
 
+  /** Send a mole flying. */
+  function knock(m, vx, vy) {
+    m.vx = vx
+    m.vy = vy
+    m.air = true
+    m.knocked = true
+  }
+
   function pop(m) {
     m.dead = true
     m.dying = false
-    floats.push({x: m.x, y: m.y - 40, text: m.name, color: teamColors[m.team].fill, t0: clock})
+    floatText(m.x, m.y - 40, m.name, teamColors[m.team].fill)
     explode(m.x, m.y - BODY, 28, 12, null)
     g.graves.push({x: m.x, y: m.y, team: m.team, vx: 0, vy: -120, air: true})
   }
 
-  function drown(m, lava) {
+  function drown(m) {
     if (m.dead) return
     m.hp = 0
     m.dead = true
     m.drowned = true
-    floats.push({x: m.x, y: g.liquid - 20, text: pick(T.void ? LINES.space : lava ? LINES.lava : LINES.drown), color: T.void ? "#d8dcff" : lava ? "#ffb02e" : "#7fc8ff", t0: clock})
-    if (!T.void) play(lava ? "sizzle" : "splash")
+    const [line, color] = T.void ? [LINES.space, "#d8dcff"] : T.lava ? [LINES.lava, "#ffb02e"] : [LINES.drown, "#7fc8ff"]
+    floatText(m.x, g.liquid - 20, pick(line), color)
     play("voice", {pitch: m.pitch, syl: 1, mood: "die"})
-    splash(m.x, lava)
+    splash(m.x)
     if (m.id === g.active && (g.phase === "aim" || g.phase === "retreat")) endTurnNow()
   }
 
-  function splash(x, lava) {
+  /** Something fell in the water or lava (on the moon, it just falls away). */
+  function splash(x, sound = true) {
     if (T.void) return
-    for (let i = 0; i < 16; i++) {
-      fx.push({type: "drop", x: x + (Math.random() - 0.5) * 14, y: g.liquid, vx: (Math.random() - 0.5) * 160, vy: -150 - Math.random() * 260, life: 0, max: 1.2, size: 2 + Math.random() * 3, color: lava ? "#ffb02e" : P.night ? "#2f7fd0" : "#bfe6ff"})
-    }
-    if (lava) for (let i = 0; i < 6; i++) fx.push({type: "smoke", x: x + (Math.random() - 0.5) * 20, y: g.liquid - 8, vx: 0, vy: -30, life: 0, max: 1.4, size: 10 + Math.random() * 8})
+    if (sound) play(T.lava ? "sizzle" : "splash")
+    emit(FX.splashFx(x, g.liquid, T.lava, P.night))
   }
 
   function explode(x, y, r, dmg, by, opts = {}) {
     // Sample the ground for debris colours before digging it out.
     const cols = []
     for (let i = 0; i < 8; i++) {
-      const sx = Math.round(x + (Math.random() - 0.5) * r * 1.6)
-      const sy = Math.round(y + (Math.random() - 0.5) * r * 1.6)
-      if (sx >= 0 && sx < T.w && sy >= 0 && sy < H && solidMat(T.mat[sy * T.w + sx])) cols.push(debrisColor(P, T.mat[sy * T.w + sx]))
+      const m = matAt(x + (Math.random() - 0.5) * r * 1.6, y + (Math.random() - 0.5) * r * 1.6)
+      if (solidMat(m)) cols.push(debrisColor(P, m))
     }
-    if (!opts.noCarve) {
-      const box = carve(T, x, y, r)
-      g.craters.push([Math.round(x), Math.round(y), r])
-      repaint(box)
-    }
+    addCrater(x, y, r)
     play("boom", r / 60)
     shake = Math.max(shake, r / 6)
     if (navigator.vibrate) navigator.vibrate(Math.min(80, r))
-    fx.push({type: "flash", x, y, life: 0, max: 0.14, size: r * 1.3})
-    fx.push({type: "ring", x, y, life: 0, max: 0.4, size: r * 1.7})
-    for (let i = 0; i < 7; i++) fx.push({type: "fire", x: x + (Math.random() - 0.5) * r * 0.7, y: y + (Math.random() - 0.5) * r * 0.7, vx: (Math.random() - 0.5) * 60, vy: -20 - Math.random() * 40, life: 0, max: 0.35 + Math.random() * 0.2, size: r * (0.35 + Math.random() * 0.3)})
-    for (let i = 0; i < 6; i++) fx.push({type: "smoke", x: x + (Math.random() - 0.5) * r, y: y + (Math.random() - 0.5) * r * 0.5, vx: (Math.random() - 0.5) * 30, vy: -25 - Math.random() * 30, life: 0, max: 1.4 + Math.random() * 0.8, size: r * (0.3 + Math.random() * 0.3)})
-    if (cols.length) for (let i = 0; i < Math.round(r / 2); i++) {
-      const a = Math.random() * Math.PI * 2
-      const sp = 120 + Math.random() * 320
-      fx.push({type: "debris", x, y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp - 160, life: 0, max: 1.4 + Math.random(), size: 2 + Math.random() * 4, color: pick(cols)})
-    }
-    for (let i = 0; i < 10; i++) {
-      const a = Math.random() * Math.PI * 2
-      fx.push({type: "spark", x, y, vx: Math.cos(a) * 400, vy: Math.sin(a) * 400, life: 0, max: 0.3 + Math.random() * 0.2})
-    }
-    // Moles.
+    emit(FX.blastFx(x, y, r, cols))
     for (const m of g.moles) {
       if (m.dead) continue
       const c = centre(m)
@@ -617,66 +544,42 @@ function run() {
       const nx = d > 1 ? (c.x - x) / d : 0
       const ny = d > 1 ? (c.y - y) / d : -1
       const push = 540 * k * (0.55 + r / 110) * (m.frozen ? 0.5 : 1)
-      m.vx += nx * push
-      m.vy += Math.min(ny, -0.45) * push
-      m.air = true
-      m.knocked = true
+      knock(m, m.vx + nx * push, m.vy + Math.min(ny, -0.45) * push)
     }
-    // Mines go off nearby; crates burst.
+    // Mines go off nearby; crates burst; graves get thrown about.
     for (const mn of g.mines) {
       const d = Math.hypot(mn.x - x, mn.y - 6 - y)
-      if (d < r * 1.5) {
-        mn.vx = ((mn.x - x) / (d || 1)) * 300
-        mn.vy = -250
-        mn.air = true
-        if (d < r && mn.trigger == null) mn.trigger = clock + 0.25 + Math.random() * 0.3
-      }
+      if (d >= r * 1.5) continue
+      Object.assign(mn, {vx: ((mn.x - x) / (d || 1)) * 300, vy: -250, air: true})
+      if (d < r && mn.trigger == null) mn.trigger = clock + 0.25 + Math.random() * 0.3
     }
     for (const c of [...g.crates]) {
-      if (Math.hypot(c.x - x, c.y - 13 - y) < r + 14) {
-        g.crates.splice(g.crates.indexOf(c), 1)
-        if (c.kind === "weapon") later.push({at: clock + 0.12, fn: () => explode(c.x, c.y - 13, 30, 20, null)})
-        else poof(c.x, c.y - 13)
-      }
+      if (Math.hypot(c.x - x, c.y - 13 - y) >= r + 14) continue
+      g.crates.splice(g.crates.indexOf(c), 1)
+      if (c.kind === "weapon") later.push({at: clock + 0.12, fn: () => explode(c.x, c.y - 13, 30, 20, null)})
+      else emit(FX.poofFx(c.x, c.y - 13))
     }
     for (const gr of g.graves) {
       const d = Math.hypot(gr.x - x, gr.y - y)
-      if (d < r * 1.5) { gr.vx = ((gr.x - x) / (d || 1)) * 200; gr.vy = -220; gr.air = true }
-    }
-  }
-
-  function poof(x, y) {
-    for (let i = 0; i < 6; i++) fx.push({type: "smoke", x: x + (Math.random() - 0.5) * 16, y: y + (Math.random() - 0.5) * 16, vx: 0, vy: -20, life: 0, max: 0.8, size: 10})
-  }
-
-  function sparkle(x, y, n = 18) {
-    for (let i = 0; i < n; i++) {
-      const a = Math.random() * Math.PI * 2
-      const sp = 40 + Math.random() * 140
-      fx.push({type: "star", x, y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, life: 0, max: 0.6 + Math.random() * 0.4})
+      if (d < r * 1.5) Object.assign(gr, {vx: ((gr.x - x) / (d || 1)) * 200, vy: -220, air: true})
     }
   }
 
   /* ---------- Crates ---------- */
 
   function spawnCrate() {
-    const r = Math.random
-    const kind = r() < 0.35 ? "health" : "weapon"
-    let item = null
-    if (kind === "weapon") {
-      const pool = CRATE_WEAPONS.filter(id => !(weapon(id).sky && T.ceiling))
-      item = pool[Math.floor(r() * pool.length)]
-    }
+    const kind = Math.random() < 0.35 ? "health" : "weapon"
+    const item = kind === "weapon" ? pick(CRATE_WEAPONS.filter(id => !(weapon(id).sky && T.ceiling))) : null
     if (T.ceiling) {
-      const spots = standSpots(T, 10)
-      const s = spots[Math.floor(r() * spots.length)]
+      // No sky in a cave: it appears on the ground instead of floating down.
+      const s = pick(standSpots(T, 10))
       if (!s) return
       g.crates.push({x: s.x, y: s.y, kind, item, vx: 0, vy: 0, air: true, chute: false})
-      sparkle(s.x, s.y - 13)
+      emit(FX.sparkleFx(s.x, s.y - 13))
       return
     }
     for (let tries = 0; tries < 40; tries++) {
-      const x = 60 + r() * (T.w - 120)
+      const x = 60 + Math.random() * (T.w - 120)
       let y = 0
       while (y < H && !isSolid(T, x, y)) y++
       if (y >= g.liquid - 20) continue
@@ -688,14 +591,13 @@ function run() {
   function pickUp(m, c) {
     g.crates.splice(g.crates.indexOf(c), 1)
     play("pickup")
-    sparkle(c.x, c.y - 13, 12)
+    emit(FX.sparkleFx(c.x, c.y - 13, 12))
     if (c.kind === "health") {
       m.hp += 30
-      floats.push({x: m.x, y: m.y - 54, text: "+30", color: "#3ddc84", t0: clock})
+      floatText(m.x, m.y - 54, "+30", "#3ddc84")
     } else {
-      const team = m.team
-      if (g.ammo[team][c.item] !== -1) g.ammo[team][c.item] += 1
-      floats.push({x: m.x, y: m.y - 54, text: weapon(c.item).name, color: "#ffd84a", t0: clock})
+      if (g.ammo[m.team][c.item] !== -1) g.ammo[m.team][c.item] += 1
+      floatText(m.x, m.y - 54, weapon(c.item).name, "#ffd84a")
     }
     say(m, pick(LINES.crate), "yay")
     updateControls()
@@ -715,103 +617,87 @@ function run() {
     return {nx: dx / dist, ny: dy / dist, angle: Math.atan2(dy, dx), power: Math.min(1, Math.max(0, (screen - 14) / 150)), screen}
   }
 
+  // What each weapon does when fired by mole m (body centre c) with aim a or at target.
+  // Returns "stay" to keep the turn going (no retreat yet), or false if nothing happened.
+  const LAUNCH = {
+    rocket: (m, c, a, w) => lob(m, c, a, w, 1050, 24, "launch", {wind: true, smoke: 0}),
+    grenade: (m, c, a, w) => lob(m, c, a, w, 880, 22, "throw", {fuse: g.fuse[g.turn], bounce: w.bounce, spin: 0}),
+    cluster: (m, c, a, w) => lob(m, c, a, w, 880, 22, "throw", {fuse: g.fuse[g.turn], bounce: w.bounce, split: w.split, spin: 0}),
+    shotgun(m, c, a, w) {
+      shotgun(m, c, a, w)
+      // Two shots: the second after a moment.
+      if (g.shotsLeft) {
+        g.shotsLeft = 0
+        return
+      }
+      g.shotsLeft = 1
+      g.shotReadyAt = clock + 0.7
+      return "stay"
+    },
+    bat: (m, c, a) => bat(m, c, a),
+    hedgehog(m, c, a, w) {
+      shots.push({kind: "hedgehog", x: m.x + m.face * 22, y: m.y - 4, vx: m.face * 60, vy: -120, dir: m.face, fuse: 7, air: true, radius: w.radius, damage: w.damage, from: m.id, age: 0, bumps: 0})
+      say(m, pick(LINES.hedgehog))
+      play("voice", {pitch: 1300, syl: 2, mood: "yay"})
+    },
+    charge(m, c, a, w) {
+      shots.push({kind: "charge", x: m.x + m.face * 16, y: m.y - 6, vx: m.face * 50, vy: -80, fuse: 5, bounce: 0.15, radius: w.radius, damage: w.damage, from: m.id, age: 0})
+      play("throw")
+    },
+    mine(m) {
+      g.mines.push({x: m.x + m.face * 18, y: m.y - 6, vx: m.face * 80, vy: -140, air: true, armAt: clock + 2.5, trigger: null})
+      play("throw")
+    },
+    airstrike(m, c, a, w, target) {
+      const dir = m.x <= target.x ? 1 : -1
+      play("whistle")
+      for (let i = 0; i < 5; i++) {
+        shots.push({kind: "missile", x: target.x - dir * 230 + (i - 2) * 36, y: -40 - i * 22, vx: dir * 200, vy: 160, radius: w.radius, damage: w.damage, from: m.id, age: 0, smoke: 0})
+      }
+      say(m, pick(LINES.airstrike))
+    },
+    teleport: (m, c, a, w, target) => teleport(m, target),
+    burrow(m, c, a) {
+      g.phase = "dig"
+      g.dig = {nx: a.nx, ny: a.ny, left: 230, acc: 0, sound: 0}
+      return "stay"
+    },
+    skip(m) {
+      say(m, pick(LINES.skip))
+      endTurnNow()
+      return "stay"
+    },
+  }
+
+  /** Something thrown or launched from the mole along the aim, faster with more power. */
+  function lob(m, c, a, w, speed, from, sound, extra) {
+    const sp = speed * a.power
+    shots.push({kind: w.id, x: c.x + a.nx * from, y: c.y + a.ny * from, vx: a.nx * sp, vy: a.ny * sp, radius: w.radius, damage: w.damage, from: m.id, age: 0, ...extra})
+    play(sound)
+    if (Math.random() < 0.5) say(m, pick(LINES.fire))
+  }
+
   function fire(a, target) {
     const m = activeMole()
     if (!m) return
     const w = weapon(g.weapon[g.turn])
     if (!usable(w.id)) return
-    const c = centre(m)
     if (a) m.face = a.nx >= 0 ? 1 : -1
-    g.dealt.fired = true
-    switch (w.id) {
-      case "rocket": {
-        const sp = 1050 * a.power
-        shots.push({kind: "rocket", x: c.x + a.nx * 24, y: c.y + a.ny * 24, vx: a.nx * sp, vy: a.ny * sp, wind: true, radius: w.radius, damage: w.damage, from: m.id, age: 0, smoke: 0})
-        play("launch")
-        if (Math.random() < 0.5) say(m, pick(LINES.fire))
-        spend(w.id)
-        beginRetreat(w)
-        break
-      }
-      case "grenade":
-      case "cluster": {
-        const sp = 880 * a.power
-        shots.push({kind: w.id, x: c.x + a.nx * 22, y: c.y + a.ny * 22, vx: a.nx * sp, vy: a.ny * sp, fuse: g.fuse[g.turn], bounce: w.bounce, radius: w.radius, damage: w.damage, split: w.split, from: m.id, age: 0, spin: 0})
-        play("throw")
-        if (Math.random() < 0.5) say(m, pick(LINES.fire))
-        spend(w.id)
-        beginRetreat(w)
-        break
-      }
-      case "shotgun":
-        shotgun(m, a, w)
-        spend(w.id)
-        if (g.shotsLeft === 0) {
-          g.shotsLeft = 1
-          g.shotReadyAt = clock + 0.7
-          updateControls()
-        } else {
-          g.shotsLeft = 0
-          beginRetreat(w)
-        }
-        break
-      case "bat":
-        bat(m, a)
-        spend(w.id)
-        beginRetreat(w)
-        break
-      case "hedgehog":
-        shots.push({kind: "hedgehog", x: m.x + m.face * 22, y: m.y - 4, vx: m.face * 60, vy: -120, dir: m.face, fuse: 7, air: true, radius: w.radius, damage: w.damage, from: m.id, age: 0, bumps: 0})
-        say(m, pick(LINES.hedgehog))
-        play("voice", {pitch: 1300, syl: 2, mood: "yay"})
-        spend(w.id)
-        beginRetreat(w)
-        break
-      case "charge":
-        shots.push({kind: "charge", x: m.x + m.face * 16, y: m.y - 6, vx: m.face * 50, vy: -80, fuse: 5, bounce: 0.15, radius: w.radius, damage: w.damage, from: m.id, age: 0})
-        play("throw")
-        spend(w.id)
-        beginRetreat(w)
-        break
-      case "mine":
-        g.mines.push({x: m.x + m.face * 18, y: m.y - 6, vx: m.face * 80, vy: -140, air: true, armAt: clock + 2.5, trigger: null})
-        play("throw")
-        spend(w.id)
-        beginRetreat(w)
-        break
-      case "airstrike":
-        airstrike(target.x, m)
-        spend(w.id)
-        beginRetreat(w)
-        break
-      case "teleport":
-        if (!teleport(m, target)) return
-        spend(w.id)
-        beginRetreat(w)
-        break
-      case "burrow":
-        spend(w.id)
-        g.phase = "dig"
-        g.dig = {nx: a.nx, ny: a.ny, left: 230, acc: 0, sound: 0}
-        m.face = a.nx >= 0 ? 1 : -1
-        updateControls()
-        break
-      case "skip":
-        say(m, pick(["I'll sit this one out", "Pass", "Nap time"]))
-        endTurnNow()
-        break
-      default:
-        break
+    const done = LAUNCH[w.id](m, centre(m), a, w, target)
+    if (done === false) return
+    if (w.id !== "skip") {
+      g.dealt.fired = true
+      spend(w.id)
     }
+    if (done !== "stay") beginRetreat(w)
     updateControls()
   }
 
-  function shotgun(m, a, w) {
-    const c = centre(m)
+  function shotgun(m, c, a, w) {
     play("shotgun")
     let x = c.x + a.nx * 20
     let y = c.y + a.ny * 20
-    fx.push({type: "flash", x, y, life: 0, max: 0.08, size: 14})
+    emit(FX.flashFx(x, y, 14, 0.08))
     for (let d = 0; d < 1600; d += 3) {
       x += a.nx * 3
       y += a.ny * 3
@@ -819,11 +705,8 @@ function run() {
       const hit = g.moles.find(o => !o.dead && o.id !== m.id && Math.hypot(o.x - x, o.y - BODY - y) < R + 2)
       if (hit) {
         hurt(hit, w.damage, m.id)
-        hit.vx += a.nx * 320
-        hit.vy += Math.min(a.ny, -0.3) * 320
-        hit.air = true
-        hit.knocked = true
-        for (let i = 0; i < 8; i++) fx.push({type: "spark", x, y, vx: (Math.random() - 0.5) * 300, vy: (Math.random() - 0.5) * 300, life: 0, max: 0.25})
+        knock(hit, hit.vx + a.nx * 320, hit.vy + Math.min(a.ny, -0.3) * 320)
+        emit(FX.hitFx(x, y))
         break
       }
       if (isSolid(T, x, y)) {
@@ -831,33 +714,20 @@ function run() {
         break
       }
     }
-    fx.push({type: "tracer", x: c.x + a.nx * 20, y: c.y + a.ny * 20, x2: x, y2: y, life: 0, max: 0.18})
+    emit(FX.tracerFx(c.x + a.nx * 20, c.y + a.ny * 20, x, y))
   }
 
-  function bat(m, a) {
-    const c = centre(m)
+  function bat(m, c, a) {
     const hx = c.x + a.nx * 26
     const hy = c.y + a.ny * 26
     play("bat")
-    fx.push({type: "ring", x: hx, y: hy, life: 0, max: 0.25, size: 30})
+    emit(FX.ringFx(hx, hy, 30, 0.25))
     const target = g.moles.filter(o => !o.dead && o.id !== m.id).map(o => ({o, d: Math.hypot(o.x - hx, o.y - BODY - hy)})).filter(q => q.d < 32).sort((p, q) => p.d - q.d)[0]
     if (!target) return
     const o = target.o
     hurt(o, 30, m.id)
-    o.vx = a.nx * 760
-    o.vy = Math.min(a.ny, -0.3) * 760
-    o.air = true
-    o.knocked = true
-    for (let i = 0; i < 10; i++) fx.push({type: "star", x: o.x, y: o.y - BODY, vx: (Math.random() - 0.5) * 200, vy: (Math.random() - 0.5) * 200, life: 0, max: 0.5})
-  }
-
-  function airstrike(tx, m) {
-    const dir = m.x <= tx ? 1 : -1
-    play("whistle")
-    for (let i = 0; i < 5; i++) {
-      shots.push({kind: "missile", x: tx - dir * 230 + (i - 2) * 36, y: -40 - i * 22, vx: dir * 200, vy: 160, radius: 40, damage: 30, from: m.id, age: 0, smoke: 0})
-    }
-    say(m, pick(["Air support!", "Look up!", "Raining rockets!"]))
+    knock(o, a.nx * 760, Math.min(a.ny, -0.3) * 760)
+    emit(FX.dazeFx(o.x, o.y - BODY))
   }
 
   function teleport(m, p) {
@@ -868,14 +738,10 @@ function run() {
       play("illegal")
       return false
     }
-    sparkle(m.x, m.y - BODY)
-    m.x = p.x
-    m.y = p.y
-    m.vx = m.vy = 0
-    m.air = true
-    sparkle(m.x, m.y - BODY)
+    emit(FX.sparkleFx(m.x, m.y - BODY))
+    Object.assign(m, {x: p.x, y: p.y, vx: 0, vy: 0, air: true})
+    emit(FX.sparkleFx(m.x, m.y - BODY))
     play("teleport")
-    return true
   }
 
   /* ---------- Physics ---------- */
@@ -883,85 +749,83 @@ function run() {
   function stepMole(m, h) {
     if (m.dead) return
     m.squash = Math.max(0, (m.squash || 0) - h * 4)
+    if (m.air) fall(m, h)
+    else stand(m, h)
+    if (m.y - BODY > g.liquid) drown(m)
+  }
+
+  function stand(m, h) {
     const canMove = m.id === g.active && (g.phase === "aim" || g.phase === "retreat") && !(g.phase === "aim" && g.shotsLeft) && !paused
-    if (!m.air) {
-      const icy = T.map === "frost"
-      if (canMove && walking) {
-        walk(m, walking, h)
-        if (icy) m.slip = walking * 72
-      } else if (icy && Math.abs(m.slip || 0) > 6) {
-        // Snow and ice are slippery: keep sliding after you stop.
-        walk(m, Math.sign(m.slip), h, Math.abs(m.slip), false)
-        m.slip *= 1 - h * (matAt(m.x, m.y + 2) === M.ICE ? 0.8 : 3)
-      } else {
-        m.walkT = 0
-        m.slip = 0
-      }
-      if (canMove && jumpQueued) {
-        const back = jumpQueued === "back"
-        jumpQueued = null
-        m.vx = back ? -m.face * 75 : m.face * 175
-        m.vy = (back ? -480 : -330) * jumpK()
-        m.air = true
-        m.squash = 0.6
-        play("voice", {pitch: m.pitch, syl: 1, mood: "hup"})
-        return
-      }
-      if (!isSolid(T, m.x, m.y + 1) && !isSolid(T, m.x - 5, m.y + 1) && !isSolid(T, m.x + 5, m.y + 1)) {
-        m.air = true
-        m.vx = 0
-        m.vy = 0
-      }
+    if (canMove && walking) {
+      walk(m, walking, h)
+      if (T.slippery) m.slip = walking * 72
+    } else if (Math.abs(m.slip || 0) > 6) {
+      // Snow and ice are slippery: keep sliding after you stop.
+      walk(m, Math.sign(m.slip), h, Math.abs(m.slip), false)
+      m.slip *= 1 - h * (matAt(m.x, m.y + 2) === M.ICE ? 0.8 : 3)
+    } else {
+      m.walkT = 0
+      m.slip = 0
+    }
+    if (canMove && jumpQueued) {
+      const back = jumpQueued === "back"
+      jumpQueued = null
+      Object.assign(m, {vx: back ? -m.face * 75 : m.face * 175, vy: (back ? -480 : -330) * jumpK(), air: true, squash: 0.6})
+      play("voice", {pitch: m.pitch, syl: 1, mood: "hup"})
       return
     }
+    if (!isSolid(T, m.x, m.y + 1) && !isSolid(T, m.x - 5, m.y + 1) && !isSolid(T, m.x + 5, m.y + 1)) Object.assign(m, {air: true, vx: 0, vy: 0})
+  }
+
+  function fall(m, h) {
     m.vy += gv() * h
     const nx = m.x + m.vx * h
     const ny = m.y + m.vy * h
     // Sideways into a wall.
     const side = Math.sign(m.vx)
-    if (side && (isSolid(T, nx + side * 10, m.y - BODY) || isSolid(T, nx + side * 10, m.y - 30) || nx < 6 || nx > T.w - 6)) {
-      m.vx = -m.vx * 0.3
-    } else {
-      m.x = nx
-    }
+    if (side && (isSolid(T, nx + side * 10, m.y - BODY) || isSolid(T, nx + side * 10, m.y - 30) || nx < 6 || nx > T.w - 6)) m.vx = -m.vx * 0.3
+    else m.x = nx
     if (m.vy < 0 && isSolid(T, m.x, ny - 36)) {
       m.vy = 0
-    } else if (m.vy >= 0 && (isSolid(T, m.x, ny) || isSolid(T, m.x - 5, ny) || isSolid(T, m.x + 5, ny))) {
-      const impact = m.vy
-      const under = matAt(m.x, ny)
-      if (under === M.CAP && impact > 120) {
-        // Mushroom caps are springy.
-        m.vy = -Math.max(impact * 0.9, 430)
-        m.squash = 0.8
-        play("bounce", 1)
-        return
-      }
-      if (m.knocked && impact > 260) {
-        m.vy = -impact * 0.3
-        m.vx *= 0.55
-        play("bounce", Math.min(1, impact / 700))
-      } else {
-        const soft = (T.map === "dunes" || T.map === "wreck") && under === M.SOIL
-        if (impact > 540 && !soft) hurt(m, Math.round((impact - 540) * 0.08), null)
-        let k = 0
-        while (isSolid(T, m.x, m.y) && k++ < 30) m.y -= 1
-        if (T.map === "frost") m.slip = m.vx * 0.7
-        m.vx = 0
-        m.vy = 0
-        m.air = false
-        m.knocked = false
-        m.squash = Math.min(1, impact / 700)
-      }
-    } else {
-      m.y = ny
+      return
     }
-    if (m.y - BODY > g.liquid) drown(m, T.lava)
+    if (m.vy < 0 || !(isSolid(T, m.x, ny) || isSolid(T, m.x - 5, ny) || isSolid(T, m.x + 5, ny))) {
+      m.y = ny
+      return
+    }
+    const impact = m.vy
+    const under = matAt(m.x, ny)
+    if (under === M.CAP && impact > 120) {
+      // Mushroom caps are springy.
+      m.vy = -Math.max(impact * 0.9, 430)
+      m.squash = 0.8
+      play("bounce", 1)
+    } else if (m.knocked && impact > 260) {
+      m.vy = -impact * 0.3
+      m.vx *= 0.55
+      play("bounce", Math.min(1, impact / 700))
+    } else {
+      // Land. Sand breaks a fall.
+      if (impact > 540 && !(T.soft && under === M.SOIL)) hurt(m, Math.round((impact - 540) * 0.08), null)
+      let k = 0
+      while (isSolid(T, m.x, m.y) && k++ < 30) m.y -= 1
+      if (T.slippery) m.slip = m.vx * 0.7
+      Object.assign(m, {vx: 0, vy: 0, air: false, knocked: false, squash: Math.min(1, impact / 700)})
+    }
   }
 
-  const matAt = (x, y) => {
-    x = Math.round(x)
-    y = Math.round(y)
-    return x >= 0 && x < T.w && y >= 0 && y < H ? T.mat[y * T.w + x] : 0
+  /**
+   * Walking over ground: the height at column tx starting from y, climbing at most `climb`
+   * and stepping down at most `drop`. Null if a wall is in the way; air: nothing underfoot.
+   */
+  function groundAt(tx, y, climb, drop) {
+    let ty = Math.round(y)
+    let k = 0
+    while (isSolid(T, tx, ty) && k <= climb) { ty--; k++ }
+    if (isSolid(T, tx, ty)) return null
+    let d = 0
+    while (!isSolid(T, tx, ty + 1) && d < drop) { ty++; d++ }
+    return {y: ty, air: !isSolid(T, tx, ty + 1)}
   }
 
   function walk(m, dir, h, speed = 72, turn = true) {
@@ -974,21 +838,13 @@ function run() {
       return
     }
     if (tx < 8 || tx > T.w - 8) return
-    let ty = Math.round(m.y)
-    let k = 0
-    while (isSolid(T, tx, ty) && k <= 12) { ty--; k++ }
-    if (isSolid(T, tx, ty) || isSolid(T, tx, ty - 34) || isSolid(T, tx + dir * 9, ty - BODY)) return
+    const ground = groundAt(tx, m.y, 12, 0)
+    if (!ground || isSolid(T, tx, ground.y - 34) || isSolid(T, tx + dir * 9, ground.y - BODY)) return
     // Step down slopes; walk off ledges.
-    let drop = 0
-    while (!isSolid(T, tx, ty + 1) && drop < 10) { ty++; drop++ }
+    const step = groundAt(tx, ground.y, 0, 10)
     m.x = nx
-    m.y = ty
-    if (!isSolid(T, tx, ty + 1)) {
-      m.air = true
-      m.vx = dir * 50
-      m.vy = 0
-    }
-    for (const c of [...g.crates]) if (Math.hypot(c.x - m.x, c.y - 13 - (m.y - BODY)) < 28) pickUp(m, c)
+    m.y = step.y
+    if (step.air) Object.assign(m, {air: true, vx: dir * 50, vy: 0})
   }
 
   function groundNormal(x, y) {
@@ -999,21 +855,26 @@ function run() {
     return l ? {x: gx / l, y: gy / l} : {x: 0, y: -1}
   }
 
+  // A shot's step: "fly" (carry on), "boom" (explode here) or "gone".
   function stepShot(s, h) {
     s.age += h
     if (s.fuse != null) {
       s.fuse -= h
       if (s.fuse <= 0) return "boom"
     }
+    if (s.y > g.liquid + 4) {
+      splash(s.x)
+      return "gone"
+    }
     if (s.kind === "hedgehog") return stepHedgehog(s, h)
     if (s.wind) s.vx += g.wind * 140 * h
     s.vy += gv() * h
-    if (s.kind === "lavabomb" && Math.random() < 0.6) fx.push({type: "fire", x: s.x, y: s.y, vx: 0, vy: -10, life: 0, max: 0.35, size: 6 + Math.random() * 5})
-    if (s.kind === "rocket" || s.kind === "missile") {
+    if (s.kind === "lavabomb" && Math.random() < 0.6) emit(FX.emberFx(s.x, s.y))
+    if (s.smoke != null) {
       s.smoke += h
       if (s.smoke > 0.025) {
         s.smoke = 0
-        fx.push({type: "smoke", x: s.x, y: s.y, vx: 0, vy: -10, life: 0, max: 0.7, size: 5 + Math.random() * 3})
+        emit(FX.smokePuff(s.x, s.y))
       }
     }
     if (s.spin != null) s.spin += s.vx * h * 0.05
@@ -1026,25 +887,17 @@ function run() {
     s.x += s.vx * h
     s.y += s.vy * h
     if (s.x < -150 || s.x > T.w + 150 || s.y > H + 20) return "gone"
-    if (s.y > g.liquid + 4) {
-      splash(s.x, T.lava)
-      if (!T.void) play(T.lava ? "sizzle" : "splash")
-      return "gone"
-    }
     const impact = !s.bounce
-    if (impact && s.age > 0.04) {
-      const hit = g.moles.some(m => !m.dead && !(m.id === s.from && s.age < 0.2) && Math.hypot(m.x - s.x, m.y - BODY - s.y) < R + 3)
-      if (hit) return "boom"
-    }
-    const solidHere = isSolid(T, s.x, s.y)
-    if (!solidHere) return "fly"
+    if (impact && s.age > 0.04 && g.moles.some(m => !m.dead && !(m.id === s.from && s.age < 0.2) && Math.hypot(m.x - s.x, m.y - BODY - s.y) < R + 3)) return "boom"
+    if (!isSolid(T, s.x, s.y)) return "fly"
     if (impact) return "boom"
+    // Bounce off the ground; mushroom caps are springier.
     const n = groundNormal(s.x, s.y)
     s.x = px
     s.y = py
     const vn = s.vx * n.x + s.vy * n.y
     if (vn < 0) {
-      const b = matAt(s.x + n.x * -3, s.y + n.y * -3) === M.CAP ? 0.95 : s.bounce
+      const b = matAt(s.x - n.x * 3, s.y - n.y * 3) === M.CAP ? 0.95 : s.bounce
       s.vx -= (1 + b) * vn * n.x
       s.vy -= (1 + b) * vn * n.y
       s.vx *= 0.8
@@ -1054,12 +907,8 @@ function run() {
     return "fly"
   }
 
+  // The hedgehog trots along the ground, hops the first wall it meets and turns at the next.
   function stepHedgehog(s, h) {
-    if (s.y > g.liquid) {
-      splash(s.x, T.lava)
-      if (!T.void) play(T.lava ? "sizzle" : "splash")
-      return "gone"
-    }
     if (s.air) {
       s.vy += gv() * h
       const nx = s.x + s.vx * h
@@ -1068,30 +917,22 @@ function run() {
       else s.x = nx
       if (s.vy > 0 && isSolid(T, s.x, ny)) {
         while (isSolid(T, s.x, s.y)) s.y--
-        s.air = false
-        s.vx = s.vy = 0
+        Object.assign(s, {air: false, vx: 0, vy: 0})
       } else s.y = ny
       return "fly"
     }
     const nx = s.x + s.dir * 85 * h
     const tx = Math.round(nx)
     if (tx !== Math.round(s.x)) {
-      let ty = Math.round(s.y)
-      let k = 0
-      while (isSolid(T, tx, ty) && k <= 14) { ty--; k++ }
-      if (isSolid(T, tx, ty) || tx < 4 || tx > T.w - 4) {
+      const ground = tx < 4 || tx > T.w - 4 ? null : groundAt(tx, s.y, 14, 14)
+      if (!ground) {
         s.bumps += 1
-        if (s.bumps % 2) {
-          s.vy = -300
-          s.vx = s.dir * 90
-          s.air = true
-        } else s.dir = -s.dir
+        if (s.bumps % 2) Object.assign(s, {vy: -300, vx: s.dir * 90, air: true})
+        else s.dir = -s.dir
         return "fly"
       }
-      let drop = 0
-      while (!isSolid(T, tx, ty + 1) && drop < 14) { ty++; drop++ }
-      s.y = ty
-      if (!isSolid(T, tx, ty + 1)) { s.air = true; s.vx = s.dir * 85; s.vy = 0 }
+      s.y = ground.y
+      if (ground.air) Object.assign(s, {air: true, vx: s.dir * 85, vy: 0})
     }
     s.x = nx
     if (Math.random() < h * 0.6) play("voice", {pitch: 1400, syl: 1, mood: "hup"})
@@ -1099,37 +940,43 @@ function run() {
   }
 
   function boom(s) {
-    if (s.split) {
-      for (let i = 0; i < s.split; i++) {
-        shots.push({kind: "bomblet", x: s.x, y: s.y - 6, vx: (Math.random() - 0.5) * 420, vy: -260 - Math.random() * 220, radius: 26, damage: 22, from: s.from, age: 0})
-      }
+    for (let i = 0; i < (s.split || 0); i++) {
+      shots.push({kind: "bomblet", x: s.x, y: s.y - 6, vx: (Math.random() - 0.5) * 420, vy: -260 - Math.random() * 220, radius: 26, damage: 22, from: s.from, age: 0})
     }
     explode(s.x, s.y, s.radius, s.damage, s.from, {ignite: s.ignite})
     if (s.ignite) play("ignite")
   }
 
+  // Mines, crates, graves: fall, land, sit. Returns false once sunk.
   function stepThing(o, h, landSound) {
-    // Mines, crates, graves: fall, land, sit.
     if (!o.air) {
-      if (!isSolid(T, o.x, o.y + 1)) { o.air = true; o.vx = 0; o.vy = 0 }
-      return
+      if (!isSolid(T, o.x, o.y + 1)) Object.assign(o, {air: true, vx: 0, vy: 0})
+    } else {
+      if (o.chute) {
+        o.vy = 70
+        o.x += Math.sin(clock * 1.5 + o.y / 50) * 12 * h + g.wind * 20 * h
+      } else o.vy += gv() * h
+      const nx = o.x + (o.vx || 0) * h
+      if (!isSolid(T, nx, o.y - 4) && nx > 4 && nx < T.w - 4) o.x = nx
+      else o.vx = -(o.vx || 0) * 0.3
+      const ny = o.y + o.vy * h
+      if (o.vy >= 0 && isSolid(T, o.x, ny)) {
+        while (isSolid(T, o.x, o.y)) o.y--
+        if (o.vy > 200 && landSound) play(landSound)
+        Object.assign(o, {vx: 0, vy: 0, air: false, chute: false})
+      } else o.y = ny
     }
-    if (o.chute) {
-      o.vy = 70
-      o.x += Math.sin(clock * 1.5 + o.y / 50) * 12 * h + g.wind * 20 * h
-    } else o.vy += gv() * h
-    const nx = o.x + (o.vx || 0) * h
-    if (!isSolid(T, nx, o.y - 4) && nx > 4 && nx < T.w - 4) o.x = nx
-    else o.vx = -(o.vx || 0) * 0.3
-    const ny = o.y + o.vy * h
-    if (o.vy >= 0 && isSolid(T, o.x, ny)) {
-      while (isSolid(T, o.x, o.y)) o.y--
-      if (o.vy > 200 && landSound) play(landSound)
-      o.vx = 0
-      o.vy = 0
-      o.air = false
-      o.chute = false
-    } else o.y = ny
+    return o.y <= g.liquid
+  }
+
+  const sink = o => {
+    splash(o.x, false)
+    return false
+  }
+
+  /** Step every item of a list, dropping the ones step says are finished. */
+  function stepAll(items, step) {
+    for (const o of [...items]) if (step(o) === false) items.splice(items.indexOf(o), 1)
   }
 
   function tick(dt) {
@@ -1137,50 +984,41 @@ function run() {
     const h = dt / sub
     for (let i = 0; i < sub; i++) {
       for (const m of g.moles) stepMole(m, h)
-      for (const s of [...shots]) {
+      stepAll(shots, s => {
         const r = stepShot(s, h)
-        if (r === "fly") continue
-        shots.splice(shots.indexOf(s), 1)
         if (r === "boom") boom(s)
-      }
-      for (const mn of [...g.mines]) {
-        stepThing(mn, h, "bounce")
-        if (mn.y > g.liquid) { g.mines.splice(g.mines.indexOf(mn), 1); splash(mn.x, T.lava); continue }
+        return r === "fly"
+      })
+      stepAll(g.mines, mn => {
+        if (!stepThing(mn, h, "bounce")) return sink(mn)
         if (mn.trigger == null && mn.armAt <= clock && !mn.air && g.moles.some(m => !m.dead && Math.hypot(m.x - mn.x, m.y - mn.y) < 30)) {
           mn.trigger = clock + 1.1
           mn.beep = 0
         }
-        if (mn.trigger != null) {
-          mn.beep = (mn.beep || 0) - h
-          if (mn.beep <= 0) { play("beep"); mn.beep = 0.18 }
-          if (clock >= mn.trigger) {
-            g.mines.splice(g.mines.indexOf(mn), 1)
-            explode(mn.x, mn.y - 4, 44, 40, null)
-          }
-        }
-      }
-      for (const c of [...g.crates]) {
-        stepThing(c, h, "thud")
-        if (c.y > g.liquid) { g.crates.splice(g.crates.indexOf(c), 1); splash(c.x, T.lava); continue }
+        if (mn.trigger == null) return
+        mn.beep = (mn.beep || 0) - h
+        if (mn.beep <= 0) { play("beep"); mn.beep = 0.18 }
+        if (clock < mn.trigger) return
+        explode(mn.x, mn.y - 4, 44, 40, null)
+        return false
+      })
+      stepAll(g.crates, c => {
+        if (!stepThing(c, h, "thud")) return sink(c)
         const m = g.moles.find(x => !x.dead && Math.hypot(c.x - x.x, c.y - 13 - (x.y - BODY)) < 28)
         if (m) pickUp(m, c)
-      }
-      for (const gr of [...g.graves]) {
-        stepThing(gr, h)
-        if (gr.y > g.liquid + 10) g.graves.splice(g.graves.indexOf(gr), 1)
-      }
+      })
+      stepAll(g.graves, gr => stepThing(gr, h) || gr.y <= g.liquid + 10)
     }
-    for (const e of [...later]) {
-      if (clock >= e.at) {
-        later.splice(later.indexOf(e), 1)
-        e.fn()
-      }
-    }
+    stepAll(later, e => {
+      if (clock < e.at) return
+      e.fn()
+      return false
+    })
     // Rising water.
     if (g.liquid > g.liquidTarget) {
       g.liquid = Math.max(g.liquidTarget, g.liquid - 22 * dt)
       T.liquid = g.liquid
-      for (const m of g.moles) if (!m.dead && m.y - BODY > g.liquid) drown(m, T.lava)
+      for (const m of g.moles) if (!m.dead && m.y - BODY > g.liquid) drown(m)
     }
 
     switch (g.phase) {
@@ -1227,31 +1065,28 @@ function run() {
     d.sound -= dt
     const nx = m.x + d.nx * step
     const ny = m.y + d.ny * step
-    const stop = d.left <= 0 || nx < 20 || nx > T.w - 20 || ny - BODY < 30 || ny - BODY > g.liquid - 26
-    if (!stop) {
+    if (d.left > 0 && nx >= 20 && nx <= T.w - 20 && ny - BODY >= 30 && ny - BODY <= g.liquid - 26) {
       m.x = nx
       m.y = ny
-      const box = carve(T, m.x, m.y - BODY, 22)
-      repaint(box)
+      repaint(carve(T, m.x, m.y - BODY, 22))
       if (d.sound <= 0) {
         play("dig")
         d.sound = 0.2
-        for (let i = 0; i < 4; i++) fx.push({type: "debris", x: m.x + d.nx * 20, y: m.y - BODY + d.ny * 20, vx: (Math.random() - 0.5) * 200, vy: -100 - Math.random() * 120, life: 0, max: 0.8, size: 2 + Math.random() * 3, color: debrisColor(P, M.SOIL)})
+        emit(FX.dirtFx(m.x + d.nx * 20, m.y - BODY + d.ny * 20, debrisColor(P, M.SOIL)))
       }
+      // Remember the tunnel every few steps, so a reload digs the same one.
       d.acc += step
       if (d.acc > 12) {
         d.acc = 0
         g.craters.push([Math.round(m.x), Math.round(m.y - BODY), 22])
       }
+      return
     }
-    if (stop) {
-      g.craters.push([Math.round(m.x), Math.round(m.y - BODY), 22])
-      g.dig = null
-      m.air = true
-      m.vx = m.vy = 0
-      g.phase = "aim"
-      updateControls()
-    }
+    g.craters.push([Math.round(m.x), Math.round(m.y - BODY), 22])
+    g.dig = null
+    Object.assign(m, {air: true, vx: 0, vy: 0})
+    g.phase = "aim"
+    updateControls()
   }
 
   /* ---------- Drawing ---------- */
@@ -1263,7 +1098,7 @@ function run() {
       clock += dt
       if (!driving()) watchTick(dt)
       else if (g.phase !== "over" || shots.length || fx.length) tick(dt)
-      for (const f of fx) stepFx(f, dt)
+      for (const f of fx) FX.stepFx(f, dt, gv())
       fx = fx.filter(f => f.life < f.max)
       if (fx.length > 700) fx.splice(0, fx.length - 700)
       floats = floats.filter(f => clock - f.t0 < (f.big ? 3 : 1.5))
@@ -1272,19 +1107,6 @@ function run() {
     if (linked && g && driving() && !paused && now - lastSent > 50) sendState()
     draw(now / 1000, paused ? 0 : dt)
     requestAnimationFrame(frame)
-  }
-
-  function stepFx(f, dt) {
-    f.life += dt
-    if (f.type === "debris" || f.type === "drop") {
-      f.vy += gv() * dt
-      f.x += f.vx * dt
-      f.y += f.vy * dt
-    } else if (f.vx != null) {
-      f.x += f.vx * dt
-      f.y += f.vy * dt
-      if (f.type === "spark" || f.type === "star") { f.vx *= 0.92; f.vy *= 0.92 }
-    }
   }
 
   function draw(t, dt) {
@@ -1308,396 +1130,73 @@ function run() {
     ctx.rect(0, 0, T.w, H)
     ctx.clip()
     const px = dpr / s // one CSS pixel in world units
+    const night = P.night
+    const ct = clock
 
+    // The world, back to front.
     ctx.drawImage(bg, 0, 0)
     drawClouds(ctx, T.w, clouds, P, g.wind, dt)
     drawFalls(ctx, T, g.liquid, P, t)
     ctx.drawImage(terrainCanvas, 0, 0)
-    const ct = clock
-    for (const gr of g.graves) drawGrave(ctx, gr, teamColors[gr.team], P.night)
-    for (const c of g.crates) drawCrate(ctx, c, P.night, ct)
-    for (const mn of g.mines) drawMine(ctx, mn, P.night, ct)
+    for (const gr of g.graves) drawGrave(ctx, gr, teamColors[gr.team], night)
+    for (const c of g.crates) drawCrate(ctx, c, night, ct)
+    for (const mn of g.mines) drawMine(ctx, mn, night, ct)
     const act = activeMole()
     const aimInfo = !act ? null : driving() ? (aim ? aimVector(aim.x, aim.y) : null) : remoteAim && remoteAim.info
     const w = weapon(g.weapon[g.turn])
-    for (const m of g.moles) {
-      if (m.dead || m === act) continue
-      drawMole(ctx, {...m, aim: null}, teamColors[m.team], L, ct)
+    const aiming = act && g.phase === "aim"
+    // The active mole goes last, holding its weapon and pointing it.
+    const living = g.moles.filter(m => !m.dead)
+    for (const m of [...living.filter(m => m !== act), ...(act ? [act] : [])]) {
+      const pose = m !== act ? {aim: null} : {
+        aim: aiming && aimInfo && (w.aim === "power" || w.aim === "dir") ? aimInfo.angle : aiming ? (m.face > 0 ? -0.35 : Math.PI + 0.35) : null,
+        weapon: aiming ? w.id : null,
+      }
+      drawMole(ctx, {...m, ...pose}, teamColors[m.team], L, ct)
     }
-    if (act) {
-      const showAim = aimInfo && (w.aim === "power" || w.aim === "dir") && g.phase === "aim"
-      drawMole(ctx, {...act, aim: showAim ? aimInfo.angle : g.phase === "aim" ? (act.face > 0 ? -0.35 : Math.PI + 0.35) : null, weapon: g.phase === "aim" ? w.id : null}, teamColors[act.team], L, ct)
-    }
-    for (const m of g.moles) if (!m.dead) drawStatus(ctx, m, t)
-    for (const sh of shots) drawShot(ctx, sh, P.night, ct, 12 * px)
-    drawFx(ctx)
+    for (const m of living) FX.drawStatus(ctx, m, m.y - BODY, night, t)
+    for (const sh of shots) drawShot(ctx, sh, night, ct, 12 * px)
+    FX.drawFx(ctx, fx, night)
     drawLiquid(ctx, T.w, g.liquid, P, T.lava, t)
-    if (g.storm) drawStorm(ctx, t)
+    if (g.storm) FX.drawStorm(ctx, T.w, H, g.wind, night, t)
     drawAmbient(ctx, T.w, P, amb, g.wind, dt, t)
 
-    // Labels, aim, bubbles, floating numbers.
-    for (const m of g.moles) {
-      if (m.dead) continue
-      const tc = teamColors[m.team]
-      const top = Math.max(m.y - 50, 30 * px)
-      ctx.font = `700 ${11 * px}px system-ui, sans-serif`
-      ctx.textAlign = "center"
-      ctx.textBaseline = "bottom"
-      ctx.lineWidth = 3 * px
-      ctx.strokeStyle = P.night ? "#000" : "rgba(255,255,255,0.9)"
-      ctx.strokeText(m.name, m.x, top - 15 * px)
-      ctx.fillStyle = P.night ? tc.fill : tc.edge
-      ctx.fillText(m.name, m.x, top - 15 * px)
-      ctx.font = `800 ${12.5 * px}px system-ui, sans-serif`
-      const hpTxt = String(Math.max(0, Math.round(m.hp)))
-      const bw = ctx.measureText(hpTxt).width + 8 * px
-      ctx.beginPath()
-      ctx.roundRect(m.x - bw / 2, top - 14 * px, bw, 14 * px, 4 * px)
-      ctx.fillStyle = P.night ? "#000" : "rgba(255,255,255,0.92)"
-      ctx.fill()
-      ctx.lineWidth = 1.5 * px
-      ctx.strokeStyle = tc.fill
-      ctx.stroke()
-      ctx.fillStyle = P.night ? tc.fill : tc.edge
-      ctx.textBaseline = "middle"
-      ctx.fillText(hpTxt, m.x, top - 6.6 * px)
-      if (m === act && g.phase === "aim") {
-        const bob = Math.sin(t * 5) * 4 * px
-        ctx.beginPath()
-        ctx.moveTo(m.x - 8 * px, top - 40 * px + bob)
-        ctx.lineTo(m.x + 8 * px, top - 40 * px + bob)
-        ctx.lineTo(m.x, top - 30 * px + bob)
-        ctx.closePath()
-        ctx.fillStyle = tc.fill
-        ctx.fill()
-        ctx.lineWidth = 1.5 * px
-        ctx.strokeStyle = P.night ? "#fff" : tc.edge
-        ctx.stroke()
-      }
-    }
-    if (act && g.phase === "aim") drawAim(ctx, act, aimInfo, w, px, t)
+    // Over it: tags, aim, speech, floating text.
+    for (const m of living) drawTag(ctx, m, teamColors[m.team], px, night, aiming && m === act, t)
+    if (aiming) drawAim(ctx, centre(act), aimInfo, w, driving() ? aim : remoteAim, teamColors[act.team].fill, px, night)
     for (const m of g.moles) {
       if (m.talk && m.talk.until > ct && (!m.dead || m.dying)) {
-        const fade = Math.min(1, (m.talk.until - ct) * 3)
-        drawBubble(ctx, m.x, Math.max(m.y - 50 - 34 * px, 82 * px), m.talk.text, px, P.night, fade)
+        drawBubble(ctx, m.x, Math.max(m.y - 50 - 34 * px, 82 * px), m.talk.text, px, night, Math.min(1, (m.talk.until - ct) * 3))
       }
     }
-    for (const f of floats) {
-      const k = (ct - f.t0) / (f.big ? 3 : 1.5)
-      ctx.globalAlpha = Math.max(0, 1 - k * k)
-      ctx.font = `800 ${(f.big ? 24 : 15) * px}px system-ui, sans-serif`
-      ctx.textAlign = "center"
-      ctx.textBaseline = "middle"
-      ctx.lineWidth = 3.5 * px
-      ctx.strokeStyle = P.night ? "#000" : "rgba(0,0,0,0.75)"
-      ctx.strokeText(f.text, f.x, f.y - k * 40)
-      ctx.fillStyle = f.color
-      ctx.fillText(f.text, f.x, f.y - k * 40)
-      ctx.globalAlpha = 1
-    }
+    for (const f of floats) drawFloat(ctx, f, (ct - f.t0) / (f.big ? 3 : 1.5), px, night)
     ctx.restore()
 
     ctx.setTransform(1, 0, 0, 1, 0, 0)
-    drawHud(t)
+    drawHud(ctx, canvas.width, dpr, night, hudModel(), t)
   }
 
-  // An ice block round a frozen mole; little flames on a burning one.
-  function drawStatus(ctx, m, t) {
-    if (m.frozen) {
-      ctx.save()
-      ctx.beginPath()
-      ctx.roundRect(m.x - 20, m.y - 47, 40, 49, 7)
-      ctx.fillStyle = P.night ? "rgba(120,190,255,0.28)" : "rgba(190,235,255,0.55)"
-      ctx.fill()
-      ctx.lineWidth = 2
-      ctx.strokeStyle = P.night ? "rgba(160,215,255,0.9)" : "rgba(255,255,255,0.95)"
-      ctx.stroke()
-      ctx.strokeStyle = "rgba(255,255,255,0.8)"
-      ctx.lineWidth = 2.5
-      ctx.beginPath()
-      ctx.moveTo(m.x - 13, m.y - 40)
-      ctx.lineTo(m.x - 5, m.y - 40)
-      ctx.moveTo(m.x - 14, m.y - 34)
-      ctx.lineTo(m.x - 14, m.y - 22)
-      ctx.stroke()
-      ctx.restore()
-    }
-    if (m.burn > 0) {
-      ctx.save()
-      for (let i = 0; i < 3; i++) {
-        const fx0 = m.x + (i - 1) * 7
-        const hgt = 10 + Math.sin(t * 14 + i * 2 + m.id) * 3 + (i === 1 ? 5 : 0)
-        const base = m.y - BODY - 14
-        ctx.beginPath()
-        ctx.moveTo(fx0 - 5, base)
-        ctx.quadraticCurveTo(fx0 - 5, base - hgt * 0.6, fx0, base - hgt)
-        ctx.quadraticCurveTo(fx0 + 5, base - hgt * 0.6, fx0 + 5, base)
-        ctx.closePath()
-        ctx.fillStyle = i === 1 ? "#ffd84a" : "#ff7a22"
-        ctx.fill()
-      }
-      ctx.restore()
-    }
-  }
-
-  // Blowing sand during a sandstorm.
-  function drawStorm(ctx, t) {
-    ctx.save()
-    ctx.fillStyle = P.night ? "rgba(90,70,40,0.18)" : "rgba(230,190,120,0.22)"
-    ctx.fillRect(0, 0, T.w, H)
-    ctx.strokeStyle = P.night ? "rgba(200,170,120,0.35)" : "rgba(255,235,190,0.6)"
-    ctx.lineWidth = 1.5
-    const dir = g.wind < 0 ? -1 : 1
-    ctx.beginPath()
-    for (let i = 0; i < T.w / 12; i++) {
-      const x = (((hash01(i, 1) * T.w + dir * t * 520 * (0.6 + hash01(i, 2))) % T.w) + T.w) % T.w
-      const y = hash01(i, 3) * H
-      ctx.moveTo(x, y)
-      ctx.lineTo(x - dir * 26, y + 2)
-    }
-    ctx.stroke()
-    ctx.restore()
-  }
-  const hash01 = (a, b) => {
-    const v = Math.sin(a * 127.1 + b * 311.7) * 43758.5453
-    return v - Math.floor(v)
-  }
-
-  function drawFx(ctx) {
-    for (const f of fx) {
-      const k = f.life / f.max
-      switch (f.type) {
-        case "flash": {
-          const gr = ctx.createRadialGradient(f.x, f.y, 0, f.x, f.y, f.size)
-          gr.addColorStop(0, `rgba(255,255,235,${1 - k})`)
-          gr.addColorStop(0.4, `rgba(255,220,120,${0.8 * (1 - k)})`)
-          gr.addColorStop(1, "rgba(255,160,60,0)")
-          ctx.fillStyle = gr
-          ctx.fillRect(f.x - f.size, f.y - f.size, f.size * 2, f.size * 2)
-          break
-        }
-        case "fire": {
-          ctx.beginPath()
-          ctx.arc(f.x, f.y, f.size * (0.6 + k * 0.6) * (1 - k * 0.5), 0, Math.PI * 2)
-          ctx.fillStyle = k < 0.3 ? `rgba(255,${230 - k * 300},120,${1 - k})` : `rgba(255,${140 - k * 100},40,${1 - k})`
-          ctx.fill()
-          break
-        }
-        case "smoke": {
-          ctx.beginPath()
-          ctx.arc(f.x, f.y, f.size * (0.6 + k), 0, Math.PI * 2)
-          ctx.fillStyle = P.night ? `rgba(70,70,80,${0.35 * (1 - k)})` : `rgba(90,90,95,${0.35 * (1 - k)})`
-          ctx.fill()
-          break
-        }
-        case "ring": {
-          ctx.beginPath()
-          ctx.arc(f.x, f.y, f.size * (0.3 + k * 0.8), 0, Math.PI * 2)
-          ctx.strokeStyle = `rgba(255,240,200,${0.7 * (1 - k)})`
-          ctx.lineWidth = 6 * (1 - k)
-          ctx.stroke()
-          break
-        }
-        case "debris":
-          ctx.fillStyle = f.color
-          ctx.globalAlpha = Math.min(1, (1 - k) * 2)
-          ctx.fillRect(f.x - f.size / 2, f.y - f.size / 2, f.size, f.size)
-          ctx.globalAlpha = 1
-          break
-        case "drop":
-          ctx.fillStyle = f.color
-          ctx.beginPath()
-          ctx.arc(f.x, f.y, f.size, 0, Math.PI * 2)
-          ctx.fill()
-          break
-        case "spark":
-          ctx.strokeStyle = `rgba(255,220,120,${1 - k})`
-          ctx.lineWidth = 2
-          ctx.beginPath()
-          ctx.moveTo(f.x, f.y)
-          ctx.lineTo(f.x - f.vx * 0.03, f.y - f.vy * 0.03)
-          ctx.stroke()
-          break
-        case "star": {
-          const r = 3 * (1 - k)
-          ctx.fillStyle = `rgba(230,200,255,${1 - k})`
-          ctx.beginPath()
-          ctx.moveTo(f.x, f.y - r * 2); ctx.lineTo(f.x + r * 0.6, f.y); ctx.lineTo(f.x, f.y + r * 2); ctx.lineTo(f.x - r * 0.6, f.y); ctx.closePath()
-          ctx.moveTo(f.x - r * 2, f.y); ctx.lineTo(f.x, f.y + r * 0.6); ctx.lineTo(f.x + r * 2, f.y); ctx.lineTo(f.x, f.y - r * 0.6); ctx.closePath()
-          ctx.fill()
-          break
-        }
-        case "tracer":
-          ctx.strokeStyle = `rgba(255,240,180,${1 - k})`
-          ctx.lineWidth = 2.5
-          ctx.beginPath()
-          ctx.moveTo(f.x, f.y)
-          ctx.lineTo(f.x2, f.y2)
-          ctx.stroke()
-          break
-        default:
-          break
-      }
-    }
-  }
-
-  function drawAim(ctx, m, a, w, px, t) {
-    const c = centre(m)
-    const tc = teamColors[m.team]
-    const pt = driving() ? aim : remoteAim
-    if (w.aim === "target" && pt) {
-      crosshair(ctx, pt.x, pt.y, 14 * px, tc.fill, px)
-      if (w.id === "airstrike") {
-        ctx.setLineDash([6 * px, 6 * px])
-        ctx.strokeStyle = tc.fill
-        ctx.lineWidth = 2 * px
-        ctx.beginPath()
-        ctx.moveTo(pt.x, 0)
-        ctx.lineTo(pt.x, pt.y)
-        ctx.stroke()
-        ctx.setLineDash([])
-      }
-      return
-    }
-    if (!a || (w.aim !== "power" && w.aim !== "dir")) return
-    const ch = 70
-    crosshair(ctx, c.x + a.nx * ch, c.y + a.ny * ch, 10 * px, tc.fill, px)
-    if (w.aim === "dir") {
-      ctx.setLineDash([5 * px, 7 * px])
-      ctx.strokeStyle = P.night ? "rgba(255,80,80,0.8)" : "rgba(220,30,30,0.75)"
-      ctx.lineWidth = 1.5 * px
-      ctx.beginPath()
-      ctx.moveTo(c.x + a.nx * 24, c.y + a.ny * 24)
-      ctx.lineTo(c.x + a.nx * (w.id === "bat" ? 50 : 200), c.y + a.ny * (w.id === "bat" ? 50 : 200))
-      ctx.stroke()
-      ctx.setLineDash([])
-      return
-    }
-    const n = Math.round(4 + a.power * 14)
-    for (let i = 0; i < n; i++) {
-      const k = i / 18
-      const d = 26 + i * 7.5
-      ctx.beginPath()
-      ctx.arc(c.x + a.nx * d, c.y + a.ny * d, (2 + k * 5) * Math.min(1.4, px * 1.2), 0, Math.PI * 2)
-      ctx.fillStyle = `rgb(255,${Math.round(220 - k * 190)},${Math.round(60 - k * 40)})`
-      ctx.fill()
-    }
-    drawLabel(ctx, `${Math.round(a.power * 100)}%`, c.x - a.nx * 30, c.y - a.ny * 30 - 14 * px, 12 * px, P.night)
-  }
-
-  function crosshair(ctx, x, y, r, color, px) {
-    ctx.lineWidth = 2.2 * px
-    ctx.strokeStyle = P.night ? "#000" : "#fff"
-    for (const lw of [4.5 * px, 2.2 * px]) {
-      ctx.lineWidth = lw
-      ctx.beginPath()
-      ctx.arc(x, y, r, 0, Math.PI * 2)
-      ctx.moveTo(x - r * 1.6, y); ctx.lineTo(x - r * 0.5, y)
-      ctx.moveTo(x + r * 0.5, y); ctx.lineTo(x + r * 1.6, y)
-      ctx.moveTo(x, y - r * 1.6); ctx.lineTo(x, y - r * 0.5)
-      ctx.moveTo(x, y + r * 0.5); ctx.lineTo(x, y + r * 1.6)
-      ctx.stroke()
-      ctx.strokeStyle = color
-    }
-  }
-
-  function drawHud(t) {
-    const {dpr} = view
-    const cw = canvas.width
-    const u = dpr
-    const pad = 8 * u
-    const night = P.night
-    const boxBg = night ? "rgba(0,0,0,0.72)" : "rgba(255,255,255,0.8)"
-    const ink = night ? "#eaeaea" : "#1d1f1e"
-    // Team cards.
-    const startHp = PER_TEAM * 100
-    for (const team of TEAMS) {
-      const left = team === "a"
-      const tc = teamColors[team]
-      const hp = alive(team).reduce((s, m) => s + Math.max(0, m.hp), 0)
-      const bw = 130 * u
-      const bh = 34 * u
-      const x = left ? pad : cw - pad - bw
-      const y = pad
-      ctx.beginPath()
-      ctx.roundRect(x, y, bw, bh, 9 * u)
-      ctx.fillStyle = boxBg
-      ctx.fill()
-      ctx.lineWidth = (g.turn === team && g.phase !== "over" ? 2.5 : 1) * u
-      ctx.strokeStyle = g.turn === team && g.phase !== "over" ? tc.fill : night ? "#333" : "rgba(0,0,0,0.15)"
-      ctx.stroke()
-      ctx.font = `600 ${13 * u}px Fraunces, Georgia, serif`
-      ctx.textAlign = "left"
-      ctx.textBaseline = "top"
-      ctx.fillStyle = ink
-      ctx.fillText(nameOf(team), x + 9 * u, y + 5 * u, bw - 50 * u)
-      ctx.textAlign = "right"
-      ctx.font = `700 ${12 * u}px system-ui, sans-serif`
-      ctx.fillText(`${alive(team).length}/${PER_TEAM}`, x + bw - 9 * u, y + 6 * u)
-      const barW = bw - 18 * u
-      ctx.fillStyle = night ? "#222" : "rgba(0,0,0,0.12)"
-      ctx.beginPath()
-      ctx.roundRect(x + 9 * u, y + 23 * u, barW, 6 * u, 3 * u)
-      ctx.fill()
-      ctx.fillStyle = tc.fill
-      ctx.beginPath()
-      ctx.roundRect(x + 9 * u, y + 23 * u, Math.max(0, Math.min(1, hp / startHp)) * barW, 6 * u, 3 * u)
-      ctx.fill()
-    }
-    if (g.phase === "over") return
-    // Timer and wind in the middle.
-    const cx = cw / 2
-    const r = 17 * u
-    const y0 = pad + r
-    ctx.beginPath()
-    ctx.arc(cx, y0, r, 0, Math.PI * 2)
-    ctx.fillStyle = boxBg
-    ctx.fill()
+  // What the top panel shows.
+  function hudModel() {
+    const over = g.phase === "over"
     const retreat = g.phase === "retreat"
-    const secs = retreat ? g.retreat : g.timer
-    ctx.lineWidth = 2.5 * u
-    ctx.strokeStyle = retreat ? "#ff9b2f" : teamColors[g.turn].fill
-    ctx.stroke()
-    ctx.font = `800 ${15 * u}px system-ui, sans-serif`
-    ctx.textAlign = "center"
-    ctx.textBaseline = "middle"
-    ctx.fillStyle = retreat ? "#ff9b2f" : g.timer < 5.5 ? "#ff453a" : ink
-    ctx.fillText(g.phase === "aim" || retreat ? String(Math.max(0, Math.ceil(secs))) : "·", cx, y0 + 0.5 * u)
-    // Wind gauge.
-    const ww = 110 * u
-    const wy = y0 + r + 10 * u
-    ctx.beginPath()
-    ctx.roundRect(cx - ww / 2, wy, ww, 9 * u, 4.5 * u)
-    ctx.fillStyle = boxBg
-    ctx.fill()
-    const wl = (Math.abs(g.wind) * ww) / 2
-    if (wl > 1) {
-      const dir = Math.sign(g.wind)
-      const gr = ctx.createLinearGradient(cx, 0, cx + dir * ww / 2, 0)
-      gr.addColorStop(0, "rgba(80,170,255,0.5)")
-      gr.addColorStop(1, "rgba(80,170,255,1)")
-      ctx.fillStyle = gr
-      ctx.fillRect(dir > 0 ? cx : cx - wl, wy + 1.5 * u, wl, 6 * u)
-      // Moving chevrons.
-      ctx.strokeStyle = night ? "#cfe6ff" : "#fff"
-      ctx.lineWidth = 1.5 * u
-      const shift = ((t * 30 * u) % (10 * u)) * dir
-      for (let k = 0; k < wl - 6 * u; k += 10 * u) {
-        const x = cx + dir * (k + 4 * u) + shift
-        if (Math.abs(x - cx) > wl) continue
-        ctx.beginPath()
-        ctx.moveTo(x - dir * 2.5 * u, wy + 2 * u)
-        ctx.lineTo(x + dir * 1.5 * u, wy + 4.5 * u)
-        ctx.lineTo(x - dir * 2.5 * u, wy + 7 * u)
-        ctx.stroke()
-      }
-    }
-    ctx.fillStyle = night ? "#555" : "rgba(0,0,0,0.25)"
-    ctx.fillRect(cx - 0.75 * u, wy, 1.5 * u, 9 * u)
-    if (g.turnNo >= SUDDEN_DEATH) {
-      ctx.font = `700 ${11 * u}px system-ui, sans-serif`
-      ctx.fillStyle = "#4fb3ff"
-      ctx.fillText("Water rising", cx, wy + 20 * u)
+    return {
+      teams: TEAMS.map(team => ({
+        name: nameOf(team),
+        alive: alive(team).length,
+        of: PER_TEAM,
+        health: alive(team).reduce((s, m) => s + Math.max(0, m.hp), 0) / (PER_TEAM * 100),
+        color: teamColors[team].fill,
+        playing: g.turn === team && !over,
+      })),
+      over,
+      clock: {
+        secs: g.phase === "aim" ? g.timer : retreat ? g.retreat : null,
+        color: retreat ? "#ff9b2f" : teamColors[g.turn].fill,
+        ink: retreat ? "#ff9b2f" : g.timer < 5.5 ? "#ff453a" : null,
+      },
+      wind: g.wind,
+      banner: g.turnNo >= SUDDEN_DEATH ? "Water rising" : null,
     }
   }
 
@@ -1970,7 +1469,7 @@ function run() {
 
   onThemeChange(() => {
     if (!T) return
-    readTeamColors()
+    readColors()
     paintAll()
   })
   setupThemePicker(preview)
@@ -1988,30 +1487,31 @@ function run() {
   // turn passes, it sends the turn-start snapshot and the other phone carries on from it.
   function sendState() {
     lastSent = performance.now()
-    const fresh = list => list.filter(f => !f.n).map(f => {
+    // Particles and floating text go once each: mark them as sent.
+    const unsent = items => items.filter(f => !f.n).map(f => {
       f.n = 1
       return f
     })
-    const newFx = fresh(fx).map(({n, ...f}) => f)
-    const newFloats = fresh(floats).map(({x, y, text, color, t0, big}) => [r1(x), r1(y), text, color, r2(clock - t0), big ? 1 : 0])
+    const newFx = unsent(fx).map(({n, ...f}) => f)
+    const newFloats = unsent(floats).map(({x, y, text, color, t0, big}) => [r1(x), r1(y), text, color, r2(clock - t0), big ? 1 : 0])
     const craters = g.craters.slice(sentCraters)
     const from = sentCraters
     sentCraters = g.craters.length
-    const act = activeMole()
+    const left = at => r2(Math.max(0, (at || 0) - clock))
     link.send({
       t: "mo",
       g: {storm: !!g.storm, turn: g.turn, active: g.active, phase: g.phase, timer: r2(g.timer), retreat: r2(g.retreat), wind: g.wind, liquid: r1(g.liquid), liquidTarget: g.liquidTarget, weapon: g.weapon, fuse: g.fuse, shotsLeft: g.shotsLeft, turnNo: g.turnNo, ammo: g.ammo},
-      m: g.moles.map(m => [r1(m.x), r1(m.y), Math.round(m.hp), m.face, m.dead ? 1 : 0, m.air ? 1 : 0, m.walkT > 0 ? 1 : 0, r2(m.squash || 0), r2(Math.max(0, (m.hurtT || 0) - clock)), m.talk && m.talk.until > clock ? [m.talk.text, r2(m.talk.until - clock)] : 0, m.dying ? 1 : 0, m.frozen || 0, m.burn || 0]),
-      s: shots.map(x => [x.kind, r1(x.x), r1(x.y), r1(x.vx), r1(x.vy), r2(x.spin || 0), x.dir || 0, x.fuse == null ? null : r2(x.fuse), x.air ? 1 : 0]),
-      mi: g.mines.map(x => [r1(x.x), r1(x.y), r2(Math.max(0, (x.armAt || 0) - clock)), x.trigger == null ? -1 : r2(Math.max(0, x.trigger - clock))]),
-      cr: g.crates.map(x => [r1(x.x), r1(x.y), x.kind, x.item, x.chute ? 1 : 0]),
+      m: g.moles.map(m => [r1(m.x), r1(m.y), Math.round(m.hp), m.face, +!!m.dead, +!!m.air, +(m.walkT > 0), r2(m.squash || 0), left(m.hurtT), m.talk && m.talk.until > clock ? [m.talk.text, left(m.talk.until)] : 0, +!!m.dying, m.frozen || 0, m.burn || 0]),
+      s: shots.map(x => [x.kind, r1(x.x), r1(x.y), r1(x.vx), r1(x.vy), r2(x.spin || 0), x.dir || 0, x.fuse == null ? null : r2(x.fuse), +!!x.air]),
+      mi: g.mines.map(x => [r1(x.x), r1(x.y), left(x.armAt), x.trigger == null ? -1 : left(x.trigger)]),
+      cr: g.crates.map(x => [r1(x.x), r1(x.y), x.kind, x.item, +!!x.chute]),
       gr: g.graves.map(x => [r1(x.x), r1(x.y), x.team]),
       k: craters.length ? [from, craters] : 0,
       fx: newFx.length ? newFx : 0,
       fl: newFloats.length ? newFloats : 0,
       snd: netSounds.length ? netSounds : 0,
       sh: r1(shake),
-      a: act && aim && g.phase === "aim" ? {x: r1(aim.x), y: r1(aim.y), info: aimVector(aim.x, aim.y)} : null,
+      a: activeMole() && aim && g.phase === "aim" ? {x: r1(aim.x), y: r1(aim.y), info: aimVector(aim.x, aim.y)} : null,
     })
     netSounds = []
   }
@@ -2023,143 +1523,60 @@ function run() {
     o.x += (o.tx - o.x) * k
     o.y += (o.ty - o.y) * k
   }
-  const aimAt = (o, x, y) => {
+  const moveTo = (o, x, y) => {
     if (o.tx == null || Math.hypot(x - o.x, y - o.y) > 160) { o.x = x; o.y = y }
     o.tx = x
     o.ty = y
   }
+  // Keep the objects already on screen (so they ease), unless the list changed length.
+  const things = (old, items, make) => {
+    items = items.filter(v => Array.isArray(v) && isPoint(v[0], v[1]))
+    return items.map((v, i) => {
+      const o = old.length === items.length ? old[i] : make(v)
+      Object.assign(o, make(v), {x: o.x, y: o.y})
+      moveTo(o, v[0], v[1])
+      return o
+    })
+  }
+  const secs = v => (num(v, 0, 30) ? v : 0)
 
-  /* Messages come from the other player's phone: take only known fields of the right type. */
-  const num = (v, lo, hi) => typeof v === "number" && Number.isFinite(v) && v >= lo && v <= hi
-  const str = (v, max) => typeof v === "string" && v.length <= max
-  const isWeapon = id => WEAPONS.some(w => w.id === id)
-  const PHASES = new Set(["aim", "retreat", "settle", "dig", "drop", "over"])
-  const SHOT_KINDS = new Set(["rocket", "missile", "grenade", "cluster", "bomblet", "charge", "hedgehog", "lavabomb"])
-  function cleanLoadout(x, fallback) {
-    const ammo = {}
-    const wp = {}
-    const fuse = {}
-    for (const t of TEAMS) {
-      ammo[t] = {}
-      for (const w of WEAPONS) {
-        const v = x.ammo && x.ammo[t] ? x.ammo[t][w.id] : undefined
-        ammo[t][w.id] = Number.isInteger(v) && v >= -1 && v < 100 ? v : fallback.ammo[t][w.id]
-      }
-      wp[t] = x.weapon && isWeapon(x.weapon[t]) ? x.weapon[t] : "rocket"
-      fuse[t] = x.fuse && [1, 2, 3, 4, 5].includes(x.fuse[t]) ? x.fuse[t] : 3
-    }
-    return {ammo, weapon: wp, fuse}
-  }
-  const freshLoadout = () => {
-    const ammo = {}
-    for (const t of TEAMS) {
-      ammo[t] = {}
-      for (const w of WEAPONS) ammo[t][w.id] = w.ammo === Infinity ? -1 : w.ammo
-    }
-    return {ammo}
-  }
-  function cleanG(x) {
-    if (!x || typeof x !== "object" || !PHASES.has(x.phase)) return null
-    return {
-      // The turn only changes hands through a handover message.
-      turn: g.turn,
-      active: g.moles.some(m => m.id === x.active) ? x.active : g.active,
-      phase: x.phase,
-      timer: num(x.timer, -5, 100) ? x.timer : 0,
-      retreat: num(x.retreat, -5, 100) ? x.retreat : 0,
-      wind: num(x.wind, -2, 2) ? x.wind : 0,
-      liquid: num(x.liquid, 0, H + 100) ? x.liquid : g.liquid,
-      liquidTarget: num(x.liquidTarget, 0, H + 100) ? x.liquidTarget : g.liquidTarget,
-      shotsLeft: x.shotsLeft === 1 ? 1 : 0,
-      storm: !!x.storm,
-      turnNo: Number.isInteger(x.turnNo) && x.turnNo >= 0 ? x.turnNo : g.turnNo,
-      ...cleanLoadout(x, g),
-    }
-  }
-  const W_MAX = MAX_W + 400
-  const isPoint = (x, y) => num(x, -400, W_MAX) && num(y, -400, H + 400)
-  const list = (v, max) => (Array.isArray(v) ? v.slice(0, max) : [])
-  function cleanFx(f) {
-    if (!f || typeof f !== "object" || !str(f.type, 12) || !isPoint(f.x, f.y)) return null
-    const o = {type: f.type, x: f.x, y: f.y, life: num(f.life, 0, 10) ? f.life : 0, max: num(f.max, 0, 10) ? f.max : 0.5, n: 1}
-    for (const k of ["vx", "vy", "size", "x2", "y2"]) if (num(f[k], -5000, 5000)) o[k] = f[k]
-    if (str(f.color, 40)) o.color = f.color
-    return o
-  }
-  function cleanSound(v) {
-    if (!Array.isArray(v) || !str(v[0], 12) || !/^[a-z]+$/.test(v[0])) return null
-    const k = v[1]
-    if (k === undefined || num(k, 0, 10)) return [v[0], k]
-    if (k && typeof k === "object" && num(k.pitch, 50, 5000) && num(k.syl, 1, 8) && str(k.mood, 8)) return [v[0], {pitch: k.pitch, syl: k.syl, mood: k.mood}]
-    return null
-  }
-
+  // A frame from the playing phone. Everything in it is checked before use.
   function onStream(d) {
     if (!g || driving()) return
-    const gs = cleanG(d.g)
+    const gs = cleanG(d.g, g)
     if (!gs) return
     Object.assign(g, gs)
     T.liquid = g.liquid
     if (Array.isArray(d.k) && Number.isInteger(d.k[0])) {
       const from = d.k[0]
       list(d.k[1], 60).forEach((c, i) => {
-        if (from + i < g.craters.length || !Array.isArray(c) || !isPoint(c[0], c[1]) || !num(c[2], 1, 120)) return
-        const cr = [Math.round(c[0]), Math.round(c[1]), Math.round(c[2])]
-        g.craters.push(cr)
-        repaint(carve(T, cr[0], cr[1], cr[2]))
+        if (from + i >= g.craters.length && Array.isArray(c) && isPoint(c[0], c[1]) && num(c[2], 1, 120)) addCrater(c[0], c[1], c[2])
       })
       sentCraters = g.craters.length
     }
     list(d.m, g.moles.length).forEach((v, i) => {
       const m = g.moles[i]
-      if (!m || !Array.isArray(v) || !isPoint(v[0], v[1]) || !num(v[2], -1000, 1000)) return
-      const [x, y, hp, face, dead, air, walk, squash, hurtIn0, talk0, dying, frozen, burn] = v
-      m.frozen = Number.isInteger(frozen) && frozen > 0 && frozen < 4 ? frozen : 0
-      m.burn = Number.isInteger(burn) && burn > 0 && burn < 4 ? burn : 0
-      const hurtIn = num(hurtIn0, 0, 5) ? hurtIn0 : 0
-      const talk = Array.isArray(talk0) && str(talk0[0], 80) && num(talk0[1], 0, 10) ? talk0 : 0
-      aimAt(m, x, y)
-      m.hp = hp
-      m.face = face < 0 ? -1 : 1
-      m.dead = !!dead
-      m.air = !!air
-      m.walking = !!walk
-      m.squash = num(squash, 0, 2) ? squash : 0
-      m.hurtT = hurtIn ? clock + hurtIn : 0
-      m.talk = talk ? {text: talk[0], until: clock + talk[1]} : m.talk && m.talk.until > clock + 0.3 ? {...m.talk, until: clock + 0.3} : null
-      m.dying = !!dying
-    })
-    const n0 = v => (num(v, -5000, 5000) ? v : 0)
-    shots = list(d.s, 40).filter(v => Array.isArray(v) && SHOT_KINDS.has(v[0]) && isPoint(v[1], v[2]))
-      .map(([kind, x, y, vx, vy, spin, dir, fuse, air]) => ({kind, x, y, vx: n0(vx), vy: n0(vy), spin: n0(spin), dir: dir < 0 ? -1 : 1, fuse: num(fuse, -1, 20) ? fuse : null, air: !!air, age: 1}))
-    const things = (old, items, make) => {
-      items = items.filter(v => Array.isArray(v) && isPoint(v[0], v[1]))
-      return items.map((v, i) => {
-        const o = old[i] && old.length === items.length ? old[i] : make(v)
-        Object.assign(o, make(v), {x: o.x, y: o.y})
-        aimAt(o, v[0], v[1])
-        return o
+      const c = cleanMole(v)
+      if (!c) return
+      moveTo(m, c.x, c.y)
+      Object.assign(m, {
+        hp: c.hp, face: c.face, dead: c.dead, air: c.air, walking: c.walking, squash: c.squash, dying: c.dying, frozen: c.frozen, burn: c.burn,
+        hurtT: c.hurtIn ? clock + c.hurtIn : 0,
+        // A line that stopped coming fades out quickly.
+        talk: c.talk ? {text: c.talk[0], until: clock + c.talk[1]} : m.talk && m.talk.until > clock + 0.3 ? {...m.talk, until: clock + 0.3} : null,
       })
-    }
-    const secs = v => (num(v, 0, 30) ? v : 0)
+    })
+    shots = list(d.s, 40).map(cleanShot).filter(Boolean)
     g.mines = things(g.mines, list(d.mi, 40), ([x, y, arm, trig]) => ({x, y, armAt: clock + secs(arm), trigger: num(trig, 0, 30) ? clock + trig : null}))
     g.crates = things(g.crates, list(d.cr, 20), ([x, y, kind, item, chute]) => ({x, y, kind: kind === "health" ? "health" : "weapon", item: isWeapon(item) ? item : null, chute: !!chute}))
     g.graves = things(g.graves, list(d.gr, 20), ([x, y, team]) => ({x, y, team: team === "b" ? "b" : "a"}))
-    for (const f of list(d.fx, 300)) {
-      const o = cleanFx(f)
-      if (o) fx.push(o)
-    }
+    emit(list(d.fx, 300).map(cleanFx).filter(Boolean))
     for (const v of list(d.fl, 30)) {
-      if (!Array.isArray(v) || !isPoint(v[0], v[1]) || !str(v[2], 40) || !str(v[3], 40)) continue
-      floats.push({x: v[0], y: v[1], text: v[2], color: v[3], t0: clock - secs(v[4]), big: !!v[5], n: 1})
+      if (Array.isArray(v) && isPoint(v[0], v[1]) && str(v[2], 40) && str(v[3], 40)) floats.push({x: v[0], y: v[1], text: v[2], color: v[3], t0: clock - secs(v[4]), big: !!v[5], n: 1})
     }
-    for (const v of list(d.snd, 40)) {
-      const sd = cleanSound(v)
-      if (sd) playSound(sd[0], sd[1])
-    }
+    for (const sd of list(d.snd, 40).map(cleanSound).filter(Boolean)) playSound(sd[0], sd[1])
     shake = Math.max(shake, num(d.sh, 0, 60) ? d.sh : 0)
-    const a = d.a
-    remoteAim = a && isPoint(a.x, a.y) ? {x: a.x, y: a.y, info: a.info && num(a.info.nx, -1, 1) && num(a.info.ny, -1, 1) && num(a.info.angle, -7, 7) && num(a.info.power, 0, 1) ? {nx: a.info.nx, ny: a.info.ny, angle: a.info.angle, power: a.info.power, screen: 100} : null} : null
+    remoteAim = cleanAim(d.a)
     const key = [g.turn, g.phase, g.weapon[g.turn], g.fuse[g.turn], g.shotsLeft, JSON.stringify(g.ammo[g.turn])].join("|")
     if (key !== controlsKey) {
       controlsKey = key
@@ -2167,6 +1584,7 @@ function run() {
     }
   }
 
+  // Between frames: ease things along and keep shots flying.
   function watchTick(dt) {
     for (const m of g.moles) {
       ease(m, dt)
@@ -2187,39 +1605,21 @@ function run() {
 
   // This phone's team is up next: carry on from the snapshot the other phone just made.
   function takeOver(d) {
-    for (let i = g.craters.length; i < d.craters.length; i++) {
-      const c = d.craters[i]
-      g.craters.push(c)
-      repaint(carve(T, c[0], c[1], c[2]))
-    }
+    for (const c of d.craters.slice(g.craters.length)) addCrater(...c)
     sentCraters = g.craters.length
     for (const k of ["turn", "next", "active", "wind", "turnNo", "ammo", "weapon", "fuse", "liquid", "result", "storm"]) g[k] = d[k]
     const byId = new Map(g.moles.map(m => [m.id, m]))
     for (const dm of d.moles) {
       const m = byId.get(dm.id)
-      if (!m) continue
-      Object.assign(m, {x: dm.x, y: dm.y, hp: dm.hp, face: dm.face, dead: dm.dead, frozen: dm.frozen || 0, burn: dm.burn || 0, slip: 0, vx: 0, vy: 0, air: !dm.dead, tx: null, ty: null, walking: false, dying: false})
+      if (m) Object.assign(m, dm, {slip: 0, vx: 0, vy: 0, air: !dm.dead, tx: null, ty: null, walking: false, dying: false})
     }
-    const settle = x => ({...x, vx: 0, vy: 0, air: true})
-    g.mines = d.mines.map(x => settle({...x, armAt: 0, trigger: null}))
-    g.crates = d.crates.map(x => settle({...x, chute: false}))
-    g.graves = d.graves.map(settle)
+    loadThings(d)
     shots = []
     later = []
     remoteAim = null
-    g.phase = "aim"
-    g.timer = TURN_SECONDS
-    g.retreat = 0
-    g.shotsLeft = 0
-    g.hurried = false
-    g.statusDone = false
-    g.eventDone = false
-    g.dealt = {hit: 0, friendly: false, self: false, kills: 0}
     g.liquidTarget = g.liquid
     T.liquid = g.liquid
-    aim = null
-    walking = 0
-    jumpQueued = null
+    resetTurn()
     snapshot = JSON.stringify(d)
     save()
     updateControls()
@@ -2238,33 +1638,19 @@ function run() {
     link.send({t: "mo-sync", snap: snapshot, names: match.names, score: match.score, why})
   }
 
-  const isName = n => typeof n === "string" && n.length <= 40
-  const isScore = x => typeof x === "number" && Number.isFinite(x) && x >= 0 && x < 1e6
-  const goodScore = s => Array.isArray(s) && s.length === 2 && s.every(isScore)
-  // A snapshot from the other phone: the same checks as a saved game, plus clean values.
-  const parseSnap = text => {
-    if (!str(text, 200000)) throw new Error("bad snapshot")
-    const d = JSON.parse(text)
-    if (!d || d.v !== 1 || !MAPS.some(m => m.id === d.map) || !Number.isInteger(d.seed) || !num(d.width, MIN_W, MAX_W) || !TEAMS.includes(d.turn)) throw new Error("bad snapshot")
-    if (!Array.isArray(d.moles) || d.moles.length !== PER_TEAM * 2) throw new Error("bad snapshot")
-    d.moles = d.moles.map((m, i) => {
-      if (!m || !isPoint(m.x, m.y) || !num(m.hp, 0, 1000) || !str(m.name, 24)) throw new Error("bad mole")
-      const small = v => (Number.isInteger(v) && v > 0 && v < 4 ? v : 0)
-      return {id: i, team: m.team === "b" ? "b" : "a", name: m.name, x: m.x, y: m.y, hp: m.hp, face: m.face < 0 ? -1 : 1, dead: !!m.dead, frozen: small(m.frozen), burn: small(m.burn)}
-    })
-    d.craters = list(d.craters, 5000).filter(c => Array.isArray(c) && isPoint(c[0], c[1]) && num(c[2], 1, 120))
-    d.graves = list(d.graves, 20).filter(x => x && isPoint(x.x, x.y)).map(x => ({x: x.x, y: x.y, team: x.team === "b" ? "b" : "a"}))
-    d.mines = list(d.mines, 40).filter(x => x && isPoint(x.x, x.y)).map(x => ({x: x.x, y: x.y}))
-    d.crates = list(d.crates, 20).filter(x => x && isPoint(x.x, x.y)).map(x => ({x: x.x, y: x.y, kind: x.kind === "health" ? "health" : "weapon", item: isWeapon(x.item) ? x.item : "grenade"}))
-    d.next = {a: Number.isInteger(d.next?.a) ? d.next.a : 0, b: Number.isInteger(d.next?.b) ? d.next.b : 0}
-    d.active = Number.isInteger(d.active) ? d.active : 0
-    d.wind = num(d.wind, -2, 2) ? d.wind : 0
-    d.turnNo = Number.isInteger(d.turnNo) ? d.turnNo : 1
-    d.liquid = num(d.liquid, 0, H + 100) ? d.liquid : H - 40
-    d.result = ["a", "b", "draw"].includes(d.result) ? d.result : null
-    d.storm = !!d.storm
-    Object.assign(d, cleanLoadout(d, freshLoadout()))
-    return d
+  function takeScore(score) {
+    if (goodScore(score)) match.score = [...score]
+    store(KEY.match, match)
+  }
+
+  // Start over from a snapshot, both phones together.
+  function resync(d) {
+    restore(d)
+    sentCraters = g.craters.length
+    paused = false
+    last = performance.now()
+    if (g.result) showCard()
+    else card.hide()
   }
 
   function onNet(m) {
@@ -2274,33 +1660,21 @@ function run() {
       else if (m.t === "mo-sync") {
         const d = parseSnap(m.snap)
         if (Array.isArray(m.names) && m.names.length === 2 && m.names.every(isName)) match.names = [...m.names]
-        if (goodScore(m.score)) match.score = [...m.score]
-        store(KEY.match, match)
-        restore(d)
-        sentCraters = g.craters.length
-        paused = false
-        last = performance.now()
-        if (g.result) showCard()
-        else card.hide()
-        if (m.why === "new") toast(`${nameOf(myTeam === "a" ? "b" : "a")} started a new game`)
-        else toast(`Connected. You play ${nameOf(myTeam)}.`)
+        takeScore(m.score)
+        resync(d)
+        toast(m.why === "new" ? `${nameOf(other(myTeam))} started a new game` : `Connected. You play ${nameOf(myTeam)}.`)
       } else if (m.t === "mo-end") {
         const d = parseSnap(m.snap)
-        if (goodScore(m.score)) match.score = [...m.score]
-        store(KEY.match, match)
+        takeScore(m.score)
         g.result = d.result
         g.phase = "over"
         snapshot = JSON.stringify(d)
         save()
         updateControls()
-        setTimeout(() => {
-          playSound("end")
-          showCard()
-        }, 1400)
+        endCard()
       } else if (m.t === "mo-pause") setPaused(!!m.p, "paused", true)
       else if (m.t === "mo-score" && goodScore(m.score)) {
-        match.score = [...m.score]
-        store(KEY.match, match)
+        takeScore(m.score)
         if (card.shown) showCard()
       }
     } catch (e) {
@@ -2321,12 +1695,8 @@ function run() {
         label()
         if (role === "host") {
           // Both phones start from the start of this turn.
-          restore(JSON.parse(snapshot))
+          resync(JSON.parse(snapshot))
           sendSync("connect")
-          paused = false
-          last = performance.now()
-          if (g.result) showCard()
-          else card.hide()
           toast(`Connected. You play ${nameOf(myTeam)}.`)
         }
         updateControls()

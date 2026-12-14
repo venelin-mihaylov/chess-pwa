@@ -6,6 +6,7 @@ import * as C from "../js/games/connect4.js"
 import * as H from "../js/games/airhockey.js"
 import * as K from "../js/games/moles/terrain.js"
 import {packDesc, unpackDesc, qrSvg} from "../js/netplay.js"
+import * as Chk from "../js/games/moles/check.js"
 
 let n = 0
 const test = (name, fn) => { fn(); n++; console.log("ok -", name) }
@@ -204,6 +205,28 @@ test("two-phone codes keep everything a connection needs", () => {
   assert.equal(packDesc(d.sdp, "o", "chess"), code)
   assert.equal(unpackDesc("hello"), null)
   assert.ok(qrSvg(code).startsWith("<svg"))
+})
+
+test("moles: data from the other phone is cleaned, and bad data is refused", () => {
+  const moles = Array.from({length: 8}, (_, i) => ({id: i, team: i < 4 ? "a" : "b", name: `M${i}`, x: 100 + i * 50, y: 300, hp: 100, face: 1, dead: false, frozen: i === 0 ? 2 : 9, burn: "x"}))
+  const snap = {v: 1, map: "moon", seed: 5, width: 1400, turn: "a", moles, craters: [[1, 2, 30], ["<b>", 0, 1]], mines: [{x: 5, y: 6, evil: 1}], crates: [{x: 1, y: 1, kind: "health"}, {x: 1, y: 1, item: "nuke"}], graves: [], ammo: {a: {rocket: "lots"}}}
+  const d = Chk.parseSnap(JSON.stringify(snap))
+  assert.equal(d.moles[0].frozen, 2)
+  assert.equal(d.moles[1].frozen, 0)
+  assert.equal(d.moles[0].burn, 0)
+  assert.deepEqual(d.craters, [[1, 2, 30]])
+  assert.deepEqual(d.mines, [{x: 5, y: 6}])
+  assert.equal(d.crates[1].item, "grenade")
+  assert.equal(d.ammo.a.rocket, -1)
+  assert.throws(() => Chk.parseSnap(JSON.stringify({...snap, moles: moles.slice(1)})))
+  assert.throws(() => Chk.parseSnap(JSON.stringify({...snap, map: "nowhere"})))
+  assert.equal(Chk.cleanMole(["a", 1, 2]), null)
+  assert.equal(Chk.cleanMole([1, 2, 50, -3, 1, 0, 0, 9, 1, ["hi", 1], 0, 2, 1]).face, -1)
+  assert.equal(Chk.cleanShot(["laser", 1, 1]), null)
+  assert.equal(Chk.cleanSound(["boom<", 1]), null)
+  assert.deepEqual(Chk.cleanSound(["voice", {pitch: 600, syl: 2, mood: "yay", extra: 1}]), ["voice", {pitch: 600, syl: 2, mood: "yay"}])
+  assert.equal(Chk.cleanAim({x: 1, y: 1, info: {nx: 5}}).info, null)
+  assert.equal(Chk.goodScore([1, -1]), false)
 })
 
 console.log(`${n} tests passed`)

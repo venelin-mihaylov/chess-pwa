@@ -1,7 +1,7 @@
 # Table Games
 
 Two-player (hot-seat) games for one phone or tablet: chess, checkers, reversi, Connect Four, air hockey and Moles
-(turn-based artillery: teams of moles with rockets, grenades and more on six destructible maps). It's a PWA, so it
+(turn-based artillery: teams of moles with rockets, grenades and more on nine destructible maps, some with their own weather). It's a PWA, so it
 works fully offline once installed. The start screen is a game picker; every game shares the same clocks, undo, snapshots,
 score, themes and face-to-face mode, and keeps its own saves and score.
 
@@ -17,7 +17,10 @@ Built on:
 
 Reversi and Connect Four rules and the air hockey physics are small and written here (`js/games/`), with tests:
 `node tools/test-rules.mjs`. Air hockey and Moles run in their own full-screen view (`js/arena.js`) instead of the turn-based shell.
-Moles lives in `js/games/moles.js` and `js/games/moles/` (terrain, map art, characters, weapons); all its art is drawn in code.
+Moles lives in `js/games/moles.js` (the game loop, turns, weapons, physics and two-phone sync) and `js/games/moles/`:
+`terrain.js` (maps and what each one does), `paint.js` (map art), `sprites.js` (characters and objects), `effects.js`
+(particles and weather), `hud.js` (labels, aim, top panel), `weapons.js`, `rules.js` (numbers, names, lines) and
+`check.js` (cleaning data from the other phone). All its art is drawn in code.
 
 Sounds are synthesized with Web Audio, so there are no audio files.
 
