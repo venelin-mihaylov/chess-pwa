@@ -755,14 +755,14 @@ html[data-view="hub"] body { overflow: auto; }
 :root[data-board="midnight"], .bd-midnight {
   --disc-w: #000; --disc-w-edge: var(--pc-w); --disc-w-ring: color-mix(in srgb, var(--pc-w) 45%, transparent);
   --disc-b: #000; --disc-b-edge: var(--pc-b); --disc-b-ring: color-mix(in srgb, var(--pc-b) 45%, transparent);
-  --c4-r: #000; --c4-r-edge: #ef7a68; --c4-y: #000; --c4-y-edge: #ffb020;
+  --c4-r: #000; --c4-r-edge: #ff3b5c; --c4-y: #000; --c4-y-edge: #fff04d;  /* crimson vs lemon: far apart in hue */
   --disc-edge-w: 5;
 }
 :root[data-board="midnight"] .pc .crown { fill: none; stroke-width: 4; }
 :root[data-board="midnight"] .pc.w .crown { stroke: var(--pc-w); }
 :root[data-board="midnight"] .pc.b .crown { stroke: var(--pc-b); }
-:root[data-board="midnight"] .pc.r .ring { stroke: color-mix(in srgb, #ef7a68 45%, transparent); }
-:root[data-board="midnight"] .pc.y .ring { stroke: color-mix(in srgb, #ffb020 45%, transparent); }
+:root[data-board="midnight"] .pc.r .ring { stroke: color-mix(in srgb, #ff3b5c 45%, transparent); }
+:root[data-board="midnight"] .pc.y .ring { stroke: color-mix(in srgb, #fff04d 45%, transparent); }
 :root[data-board="midnight"] .swatch.r, :root[data-board="midnight"] .swatch.y { border-width: 2.5px; }
 
 /* Reversi: one-colour board with grid lines and the four marker dots. */
@@ -780,6 +780,7 @@ html[data-view="hub"] body { overflow: auto; }
 .c4 .win-ring { fill: none; stroke: var(--brass); stroke-width: 6; }
 :root[data-board="midnight"] .c4 .back, :root[data-board="midnight"] .c4 .frame { fill: #000; }
 :root[data-board="midnight"] .c4 .hole-ring { stroke: #444; }
+:root[data-board="midnight"] .c4 .win-line, :root[data-board="midnight"] .c4 .win-ring { stroke: #fff; }
 .app[data-game="connect4"] .board-frame { border-radius: 14px; }
 
 /* ---------- Theme picker ---------- */
