@@ -1627,8 +1627,9 @@ function run() {
       const blocked = w.sky && T.ceiling
       b.disabled = blocked || (a !== -1 && a <= 0)
       b.setAttribute("aria-pressed", String(g.weapon[team] === w.id))
-      b.innerHTML = `${icon(w.id)}<span class="mo-name"></span><span class="mo-count">${w.id === "skip" ? "" : a === -1 ? "∞" : a}</span>`
+      b.innerHTML = `${icon(w.id)}<span class="mo-name"></span><span class="mo-count"></span>`
       b.querySelector(".mo-name").textContent = w.name
+      b.querySelector(".mo-count").textContent = w.id === "skip" ? "" : a === -1 ? "∞" : String(a)
       if (blocked) b.title = "No sky in a cave"
       b.addEventListener("click", () => {
         if (w.id === "skip") {
@@ -1669,7 +1670,8 @@ function run() {
     const a = g.ammo[g.turn][w.id]
     const btn = $("#mo-weapon")
     btn.disabled = watching || g.phase !== "aim" || !!g.shotsLeft
-    btn.innerHTML = `${icon(w.id)}<span class="mo-wname"></span>${a === -1 ? "" : `<span class="mo-count">${a}</span>`}`
+    btn.innerHTML = `${icon(w.id)}<span class="mo-wname"></span>${a === -1 ? "" : `<span class="mo-count"></span>`}`
+    if (a !== -1) btn.querySelector(".mo-count").textContent = String(a)
     btn.querySelector(".mo-wname").textContent = w.fuse ? `${w.name} · ${g.fuse[g.turn]}s` : w.name
     controls.dataset.team = g.turn
     const hint = $("#mo-hint")
@@ -1825,49 +1827,134 @@ function run() {
     o.ty = y
   }
 
+  /* Messages come from the other player's phone: take only known fields of the right type. */
+  const num = (v, lo, hi) => typeof v === "number" && Number.isFinite(v) && v >= lo && v <= hi
+  const str = (v, max) => typeof v === "string" && v.length <= max
+  const isWeapon = id => WEAPONS.some(w => w.id === id)
+  const PHASES = new Set(["aim", "retreat", "settle", "dig", "drop", "over"])
+  const SHOT_KINDS = new Set(["rocket", "missile", "grenade", "cluster", "bomblet", "charge", "hedgehog"])
+  function cleanLoadout(x, fallback) {
+    const ammo = {}
+    const wp = {}
+    const fuse = {}
+    for (const t of TEAMS) {
+      ammo[t] = {}
+      for (const w of WEAPONS) {
+        const v = x.ammo && x.ammo[t] ? x.ammo[t][w.id] : undefined
+        ammo[t][w.id] = Number.isInteger(v) && v >= -1 && v < 100 ? v : fallback.ammo[t][w.id]
+      }
+      wp[t] = x.weapon && isWeapon(x.weapon[t]) ? x.weapon[t] : "rocket"
+      fuse[t] = x.fuse && [1, 2, 3, 4, 5].includes(x.fuse[t]) ? x.fuse[t] : 3
+    }
+    return {ammo, weapon: wp, fuse}
+  }
+  const freshLoadout = () => {
+    const ammo = {}
+    for (const t of TEAMS) {
+      ammo[t] = {}
+      for (const w of WEAPONS) ammo[t][w.id] = w.ammo === Infinity ? -1 : w.ammo
+    }
+    return {ammo}
+  }
+  function cleanG(x) {
+    if (!x || typeof x !== "object" || !PHASES.has(x.phase)) return null
+    return {
+      // The turn only changes hands through a handover message.
+      turn: g.turn,
+      active: g.moles.some(m => m.id === x.active) ? x.active : g.active,
+      phase: x.phase,
+      timer: num(x.timer, -5, 100) ? x.timer : 0,
+      retreat: num(x.retreat, -5, 100) ? x.retreat : 0,
+      wind: num(x.wind, -2, 2) ? x.wind : 0,
+      liquid: num(x.liquid, 0, H + 100) ? x.liquid : g.liquid,
+      liquidTarget: num(x.liquidTarget, 0, H + 100) ? x.liquidTarget : g.liquidTarget,
+      shotsLeft: x.shotsLeft === 1 ? 1 : 0,
+      turnNo: Number.isInteger(x.turnNo) && x.turnNo >= 0 ? x.turnNo : g.turnNo,
+      ...cleanLoadout(x, g),
+    }
+  }
+  const W_MAX = MAX_W + 400
+  const isPoint = (x, y) => num(x, -400, W_MAX) && num(y, -400, H + 400)
+  const list = (v, max) => (Array.isArray(v) ? v.slice(0, max) : [])
+  function cleanFx(f) {
+    if (!f || typeof f !== "object" || !str(f.type, 12) || !isPoint(f.x, f.y)) return null
+    const o = {type: f.type, x: f.x, y: f.y, life: num(f.life, 0, 10) ? f.life : 0, max: num(f.max, 0, 10) ? f.max : 0.5, n: 1}
+    for (const k of ["vx", "vy", "size", "x2", "y2"]) if (num(f[k], -5000, 5000)) o[k] = f[k]
+    if (str(f.color, 40)) o.color = f.color
+    return o
+  }
+  function cleanSound(v) {
+    if (!Array.isArray(v) || !str(v[0], 12) || !/^[a-z]+$/.test(v[0])) return null
+    const k = v[1]
+    if (k === undefined || num(k, 0, 10)) return [v[0], k]
+    if (k && typeof k === "object" && num(k.pitch, 50, 5000) && num(k.syl, 1, 8) && str(k.mood, 8)) return [v[0], {pitch: k.pitch, syl: k.syl, mood: k.mood}]
+    return null
+  }
+
   function onStream(d) {
     if (!g || driving()) return
-    Object.assign(g, d.g)
+    const gs = cleanG(d.g)
+    if (!gs) return
+    Object.assign(g, gs)
     T.liquid = g.liquid
-    if (d.k) {
-      const [from, list] = d.k
-      list.forEach((c, i) => {
-        if (from + i < g.craters.length) return
-        g.craters.push(c)
-        repaint(carve(T, c[0], c[1], c[2]))
+    if (Array.isArray(d.k) && Number.isInteger(d.k[0])) {
+      const from = d.k[0]
+      list(d.k[1], 60).forEach((c, i) => {
+        if (from + i < g.craters.length || !Array.isArray(c) || !isPoint(c[0], c[1]) || !num(c[2], 1, 120)) return
+        const cr = [Math.round(c[0]), Math.round(c[1]), Math.round(c[2])]
+        g.craters.push(cr)
+        repaint(carve(T, cr[0], cr[1], cr[2]))
       })
       sentCraters = g.craters.length
     }
-    d.m.forEach((v, i) => {
+    list(d.m, g.moles.length).forEach((v, i) => {
       const m = g.moles[i]
-      if (!m) return
-      const [x, y, hp, face, dead, air, walk, squash, hurtIn, talk, dying] = v
+      if (!m || !Array.isArray(v) || !isPoint(v[0], v[1]) || !num(v[2], -1000, 1000)) return
+      const [x, y, hp, face, dead, air, walk, squash, hurtIn0, talk0, dying] = v
+      const hurtIn = num(hurtIn0, 0, 5) ? hurtIn0 : 0
+      const talk = Array.isArray(talk0) && str(talk0[0], 80) && num(talk0[1], 0, 10) ? talk0 : 0
       aimAt(m, x, y)
       m.hp = hp
-      m.face = face
+      m.face = face < 0 ? -1 : 1
       m.dead = !!dead
       m.air = !!air
       m.walking = !!walk
-      m.squash = squash
+      m.squash = num(squash, 0, 2) ? squash : 0
       m.hurtT = hurtIn ? clock + hurtIn : 0
       m.talk = talk ? {text: talk[0], until: clock + talk[1]} : m.talk && m.talk.until > clock + 0.3 ? {...m.talk, until: clock + 0.3} : null
       m.dying = !!dying
     })
-    shots = d.s.map(([kind, x, y, vx, vy, spin, dir, fuse, air]) => ({kind, x, y, vx, vy, spin, dir, fuse, air: !!air, age: 1}))
-    const things = (old, list, make) => list.map((v, i) => {
-      const o = old[i] && old.length === list.length ? old[i] : make(v)
-      Object.assign(o, make(v), {x: o.x, y: o.y})
-      aimAt(o, v[0], v[1])
-      return o
-    })
-    g.mines = things(g.mines, d.mi, ([x, y, arm, trig]) => ({x, y, armAt: clock + arm, trigger: trig < 0 ? null : clock + trig}))
-    g.crates = things(g.crates, d.cr, ([x, y, kind, item, chute]) => ({x, y, kind, item, chute: !!chute}))
-    g.graves = things(g.graves, d.gr, ([x, y, team]) => ({x, y, team}))
-    if (d.fx) for (const f of d.fx) fx.push({...f, n: 1})
-    if (d.fl) for (const [x, y, text, color, age, big] of d.fl) floats.push({x, y, text, color, t0: clock - age, big: !!big, n: 1})
-    if (d.snd) for (const [name, arg] of d.snd) playSound(name, arg)
-    shake = Math.max(shake, d.sh || 0)
-    remoteAim = d.a
+    const n0 = v => (num(v, -5000, 5000) ? v : 0)
+    shots = list(d.s, 40).filter(v => Array.isArray(v) && SHOT_KINDS.has(v[0]) && isPoint(v[1], v[2]))
+      .map(([kind, x, y, vx, vy, spin, dir, fuse, air]) => ({kind, x, y, vx: n0(vx), vy: n0(vy), spin: n0(spin), dir: dir < 0 ? -1 : 1, fuse: num(fuse, -1, 20) ? fuse : null, air: !!air, age: 1}))
+    const things = (old, items, make) => {
+      items = items.filter(v => Array.isArray(v) && isPoint(v[0], v[1]))
+      return items.map((v, i) => {
+        const o = old[i] && old.length === items.length ? old[i] : make(v)
+        Object.assign(o, make(v), {x: o.x, y: o.y})
+        aimAt(o, v[0], v[1])
+        return o
+      })
+    }
+    const secs = v => (num(v, 0, 30) ? v : 0)
+    g.mines = things(g.mines, list(d.mi, 40), ([x, y, arm, trig]) => ({x, y, armAt: clock + secs(arm), trigger: num(trig, 0, 30) ? clock + trig : null}))
+    g.crates = things(g.crates, list(d.cr, 20), ([x, y, kind, item, chute]) => ({x, y, kind: kind === "health" ? "health" : "weapon", item: isWeapon(item) ? item : null, chute: !!chute}))
+    g.graves = things(g.graves, list(d.gr, 20), ([x, y, team]) => ({x, y, team: team === "b" ? "b" : "a"}))
+    for (const f of list(d.fx, 300)) {
+      const o = cleanFx(f)
+      if (o) fx.push(o)
+    }
+    for (const v of list(d.fl, 30)) {
+      if (!Array.isArray(v) || !isPoint(v[0], v[1]) || !str(v[2], 40) || !str(v[3], 40)) continue
+      floats.push({x: v[0], y: v[1], text: v[2], color: v[3], t0: clock - secs(v[4]), big: !!v[5], n: 1})
+    }
+    for (const v of list(d.snd, 40)) {
+      const sd = cleanSound(v)
+      if (sd) playSound(sd[0], sd[1])
+    }
+    shake = Math.max(shake, num(d.sh, 0, 60) ? d.sh : 0)
+    const a = d.a
+    remoteAim = a && isPoint(a.x, a.y) ? {x: a.x, y: a.y, info: a.info && num(a.info.nx, -1, 1) && num(a.info.ny, -1, 1) && num(a.info.angle, -7, 7) && num(a.info.power, 0, 1) ? {nx: a.info.nx, ny: a.info.ny, angle: a.info.angle, power: a.info.power, screen: 100} : null} : null
     const key = [g.turn, g.phase, g.weapon[g.turn], g.fuse[g.turn], g.shotsLeft, JSON.stringify(g.ammo[g.turn])].join("|")
     if (key !== controlsKey) {
       controlsKey = key
@@ -1947,9 +2034,27 @@ function run() {
   const isName = n => typeof n === "string" && n.length <= 40
   const isScore = x => typeof x === "number" && Number.isFinite(x) && x >= 0 && x < 1e6
   const goodScore = s => Array.isArray(s) && s.length === 2 && s.every(isScore)
+  // A snapshot from the other phone: the same checks as a saved game, plus clean values.
   const parseSnap = text => {
+    if (!str(text, 200000)) throw new Error("bad snapshot")
     const d = JSON.parse(text)
-    if (!d || d.v !== 1 || !Array.isArray(d.moles) || !MAPS.some(m => m.id === d.map)) throw new Error("bad snapshot")
+    if (!d || d.v !== 1 || !MAPS.some(m => m.id === d.map) || !Number.isInteger(d.seed) || !num(d.width, MIN_W, MAX_W) || !TEAMS.includes(d.turn)) throw new Error("bad snapshot")
+    if (!Array.isArray(d.moles) || d.moles.length !== PER_TEAM * 2) throw new Error("bad snapshot")
+    d.moles = d.moles.map((m, i) => {
+      if (!m || !isPoint(m.x, m.y) || !num(m.hp, 0, 1000) || !str(m.name, 24)) throw new Error("bad mole")
+      return {id: i, team: m.team === "b" ? "b" : "a", name: m.name, x: m.x, y: m.y, hp: m.hp, face: m.face < 0 ? -1 : 1, dead: !!m.dead}
+    })
+    d.craters = list(d.craters, 5000).filter(c => Array.isArray(c) && isPoint(c[0], c[1]) && num(c[2], 1, 120))
+    d.graves = list(d.graves, 20).filter(x => x && isPoint(x.x, x.y)).map(x => ({x: x.x, y: x.y, team: x.team === "b" ? "b" : "a"}))
+    d.mines = list(d.mines, 40).filter(x => x && isPoint(x.x, x.y)).map(x => ({x: x.x, y: x.y}))
+    d.crates = list(d.crates, 20).filter(x => x && isPoint(x.x, x.y)).map(x => ({x: x.x, y: x.y, kind: x.kind === "health" ? "health" : "weapon", item: isWeapon(x.item) ? x.item : "grenade"}))
+    d.next = {a: Number.isInteger(d.next?.a) ? d.next.a : 0, b: Number.isInteger(d.next?.b) ? d.next.b : 0}
+    d.active = Number.isInteger(d.active) ? d.active : 0
+    d.wind = num(d.wind, -2, 2) ? d.wind : 0
+    d.turnNo = Number.isInteger(d.turnNo) ? d.turnNo : 1
+    d.liquid = num(d.liquid, 0, H + 100) ? d.liquid : H - 40
+    d.result = ["a", "b", "draw"].includes(d.result) ? d.result : null
+    Object.assign(d, cleanLoadout(d, freshLoadout()))
     return d
   }
 
@@ -1976,7 +2081,7 @@ function run() {
         store(KEY.match, match)
         g.result = d.result
         g.phase = "over"
-        snapshot = m.snap
+        snapshot = JSON.stringify(d)
         save()
         updateControls()
         setTimeout(() => {
