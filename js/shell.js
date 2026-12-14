@@ -5,6 +5,8 @@
 //   id, title, sides: [firstSide, secondSide], sideNames: {side: "White"}, aspect (board h / w),
 //   features: {flip, draws, hints, coords, clock (false: always untimed, no time choice)},
 //   hintHelp, soundHelp, reasons: {reason: text},
+//   options?: [{id, title, help, default, choices: [[value, label]]}]: the game's own settings, shown
+//     in the menu and kept in gamePrefs(id)[option id]; the controller's prefsChanged() runs on a change.
 //   create(boardEl, api, {orientation}) -> controller
 //   thumbnail(state) -> SVG markup for a saved position (state null = start position)
 //   describe(state) -> {plies, turn}
@@ -450,6 +452,23 @@ export function runGame(G) {
   if (G.hintHelp) $("#hint-help").textContent = G.hintHelp
   if (G.soundHelp) $("#sound-help").textContent = G.soundHelp
   if (G.coordsHelp) $("#coords-help").textContent = G.coordsHelp
+  const gameOpts = $("#game-opts")
+  for (const o of G.options || []) {
+    const row = document.createElement("label")
+    row.className = "switch-row select-row"
+    row.innerHTML = `<span><b></b><small></small></span><select></select>`
+    row.querySelector("b").textContent = o.title
+    row.querySelector("small").textContent = o.help
+    const sel = row.querySelector("select")
+    for (const [v, label] of o.choices) sel.add(new Option(label, v))
+    sel.value = gp[o.id] ?? o.default
+    sel.addEventListener("change", () => {
+      gp[o.id] = sel.value
+      savePrefs()
+      if (ctl.prefsChanged) ctl.prefsChanged()
+    })
+    gameOpts.append(row)
+  }
 
   $("#btn-menu").addEventListener("click", () => {
     const live = !game.result && ctl.plies() > 0

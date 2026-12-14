@@ -15,37 +15,42 @@ p { color: #aaa; margin: 0 0 16px; }
 .bar button[aria-pressed="true"] { background: #ffb020; color: #000; border-color: #ffb020; }
 .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 14px; }
 figure { margin: 0; }
-.pair { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; }
+.pair { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 4px; }
 svg.pic { width: 100%; aspect-ratio: 1; display: block; border-radius: 8px; }
 figcaption { margin-top: 4px; font-size: 13px; color: #bbb; }
 figcaption b { color: #fff; }
-.big { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 420px), 1fr)); gap: 14px; }
+.big { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 640px), 1fr)); gap: 14px; }
 </style>
 </head>
 <body>
 <main>
 <h1>Market Town pictures</h1>
-<p>Every space, day (light mode) and night (dark and OLED). The large ones below move as they will in the middle of the board.</p>
+<p>Every space and card by day, at dusk and at night. The large ones move as they do in the middle of the board, with townsfolk walking by.</p>
 <div class="bar" id="bar"></div>
 <div id="out"></div>
 </main>
 <script type="module">
 import {SPACES, GROUPS} from "../js/games/market/rules.js"
-import {scene, tintStyle, paletteCss, sceneDefs} from "../js/games/market/scenes.js"
+import {CARDS} from "../js/games/market/rules.js"
+import {scene, tintStyle, paletteCss, sceneDefs, townsfolk, cardScene} from "../js/games/market/scenes.js"
 const st = document.createElement("style")
 st.textContent = paletteCss()
 document.head.append(st)
 document.body.insertAdjacentHTML("afterbegin", sceneDefs())
 const seen = new Set()
 const list = SPACES.map((s, i) => i).filter(i => !seen.has(SPACES[i].name) && seen.add(SPACES[i].name))
-const pic = (i, cls, live) => `<svg class="pic ${cls}${live ? " mk-scene live" : ""}" viewBox="0 0 100 100" style="${tintStyle(i)}">${scene(i)}</svg>`
+const pic = (i, cls, live) => `<svg class="pic ${cls}${live ? " mk-scene live" : ""}" viewBox="0 0 100 100" style="${tintStyle(i)}">${scene(i)}${live ? townsfolk(i) : ""}</svg>`
+const LOOKS = ["sc-day", "sc-dusk", "sc-night"]
+const three = (i, live) => `<div class="pair">${LOOKS.map(l => pic(i, l, live)).join("")}</div>`
+const card = k => `<figure><div class="pair">${LOOKS.map(l => `<svg class="pic ${l} mk-scene live" viewBox="0 0 100 100" style="--tint:var(--mk-yellow)">${cardScene(k)}</svg>`).join("")}</div><figcaption>${CARDS[k].text}</figcaption></figure>`
 const label = i => `<b>${SPACES[i].name}</b>${SPACES[i].group ? ", " + GROUPS[SPACES[i].group].name : ""}`
 const views = {
-  all: () => `<div class="grid">${list.map(i => `<figure><div class="pair">${pic(i, "sc-day")}${pic(i, "sc-night")}</div><figcaption>${label(i)}</figcaption></figure>`).join("")}</div>`,
-  live: () => `<div class="big">${list.map(i => `<figure><div class="pair">${pic(i, "sc-day", true)}${pic(i, "sc-night", true)}</div><figcaption>${label(i)}</figcaption></figure>`).join("")}</div>`,
-  streets: () => Object.keys(GROUPS).map(g => `<h2 style="font:600 20px Fraunces,serif;margin:18px 0 8px">${GROUPS[g].name}</h2><div class="grid">${list.filter(i => SPACES[i].group === g).map(i => `<figure><div class="pair">${pic(i, "sc-day")}${pic(i, "sc-night")}</div><figcaption>${label(i)}</figcaption></figure>`).join("")}</div>`).join(""),
+  all: () => `<div class="big">${list.map(i => `<figure>${three(i)}<figcaption>${label(i)}</figcaption></figure>`).join("")}</div>`,
+  live: () => `<div class="big">${list.map(i => `<figure>${three(i, true)}<figcaption>${label(i)}</figcaption></figure>`).join("")}</div>`,
+  cards: () => `<div class="big">${CARDS.map((_, k) => card(k)).join("")}</div>`,
+  streets: () => Object.keys(GROUPS).map(g => `<h2 style="font:600 20px Fraunces,serif;margin:18px 0 8px">${GROUPS[g].name}</h2><div class="big">${list.filter(i => SPACES[i].group === g).map(i => `<figure>${three(i)}<figcaption>${label(i)}</figcaption></figure>`).join("")}</div>`).join(""),
 }
-const names = {all: "All spaces", streets: "By street", live: "Animated, large"}
+const names = {all: "All spaces", live: "Animated, large", cards: "Crier's cards", streets: "By street"}
 let cur = location.hash.slice(1) in views ? location.hash.slice(1) : "all"
 function render() {
   document.getElementById("bar").innerHTML = Object.keys(views).map(k => `<button data-v="${k}" aria-pressed="${k === cur}">${names[k]}</button>`).join("")

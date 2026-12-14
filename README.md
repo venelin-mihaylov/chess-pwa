@@ -33,7 +33,9 @@ so dice and cards come out the same after an undo, a reload or on the other phon
 `js/games/market/board.js`. Every space has its own SVG picture (`js/games/market/scenes.js`), in a day version for
 the light theme and a night version for the dark ones, coloured from Kerrie Lake's Resurrect 64 palette; the shops of a
 street share their building style and awnings in the street colour (the first six of ColorBrewer Set 1). The middle of
-the board shows the space in play as a large, moving picture. The players are white and black. It has no clocks.
+the board shows the space in play as a large, moving picture with townsfolk walking by, and each of the town
+crier's cards has its own picture. The menu's Pictures setting picks day, night, the app theme, the clock (night
+from 6 pm to 7 am) or the game's progress (day, dusk, then night over the 20 rounds). The players are white and black. It has no clocks.
 `tools/market-scenes.html` shows all the pictures side by side (served by `tools/serve.py`, not part of the app).
 
 Sounds are synthesized with Web Audio, so there are no audio files.

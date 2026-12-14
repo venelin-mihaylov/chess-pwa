@@ -5,7 +5,17 @@
 import {svgEl, animate} from "../grid-board.js"
 import * as R from "./market/rules.js"
 import {SIZE, INNER, boardMarkup, ownershipMarkup, tokenAt, tokenMarkup, cell} from "./market/board.js"
-import {scene, tintStyle, paletteCss, sceneDefs} from "./market/scenes.js"
+import {scene, tintStyle, paletteCss, sceneDefs, townsfolk, cardScene} from "./market/scenes.js"
+import {gamePrefs} from "../theme.js"
+
+/** Day, dusk or night for the pictures, per the Pictures setting; "" follows the app theme. */
+export function sceneLook(mode, round, hour = new Date().getHours()) {
+  if (mode === "day") return "sc-day"
+  if (mode === "night") return "sc-night"
+  if (mode === "clock") return hour >= 7 && hour < 18 ? "sc-day" : "sc-night"
+  if (mode === "game") return round <= 11 ? "sc-day" : round <= 15 ? "sc-dusk" : "sc-night"
+  return ""
+}
 
 // The pictures' palette and shared gradients, added to the page once.
 function addSceneStyles() {
@@ -153,11 +163,24 @@ function create(el, api) {
     if (at !== viewAt) {
       viewAt = at
       const sp = SPACES[at]
-      view.innerHTML = `<svg viewBox="0 0 100 100" preserveAspectRatio="xMidYMid slice" class="mk-scene live" style="${tintStyle(at)}">${scene(at)}</svg>` +
+      view.innerHTML = `<svg viewBox="0 0 100 100" preserveAspectRatio="xMidYMid slice" class="mk-scene live" style="${tintStyle(at)}">${scene(at)}${townsfolk(at)}</svg>` +
         `<div class="mk-caption" style="${tintStyle(at)}">${sp.group ? "<i></i>" : ""}${esc(sp.name)}</div>`
     }
     view.classList.toggle("flip", centre.classList.contains("flip"))
+    setLook()
   }
+
+  // Day, dusk or night pictures, from the Pictures setting.
+  let look = null
+  function setLook() {
+    const next = sceneLook(gamePrefs("market").scenes || "theme", R.round(s))
+    if (next === look) return
+    if (look) el.classList.remove(look)
+    if (next) el.classList.add(next)
+    look = next
+  }
+  // By the clock, the pictures turn to night at six in the evening without a move being made.
+  setInterval(setLook, 60000)
 
   svg.addEventListener("pointerdown", e => {
     if (e.button > 0) return
@@ -338,6 +361,13 @@ function create(el, api) {
     if (ev.some(e => e.refused || e.declined != null)) api.play("move")
   }
 
+  // A drawn card, with its picture.
+  function cardMarkup(text) {
+    const k = R.CARDS.findIndex(c => c.text === text)
+    const pic = k >= 0 ? `<svg viewBox="4 36 92 62" preserveAspectRatio="xMidYMid slice" class="mk-scene live" aria-hidden="true" style="--tint:var(--sc-c3)">${cardScene(k)}</svg>` : ""
+    return `<blockquote class="mk-card">${pic}<div><span>Town crier</span>${esc(text)}</div></blockquote>`
+  }
+
   // What just happened, in words.
   function story() {
     const out = []
@@ -467,7 +497,7 @@ function create(el, api) {
       if (busy) btns = ""
       const head = `<div class="mk-head"><span>Round ${R.round(s)} of ${R.ROUNDS}</span><span>Fair Green ${s.pot}</span></div>`
       body = head + dice +
-        (card && !busy ? `<blockquote class="mk-card"><span>Town crier</span>${esc(card)}</blockquote>` : "") +
+        (card && !busy ? cardMarkup(card) : "") +
         (lines.length && !busy ? `<div class="mk-story">${lines.map(l => `<p>${l}</p>`).join("")}</div>` : "") +
         (prompt && !busy ? `<p class="mk-prompt">${prompt}</p>` : "") +
         (btns ? `<div class="mk-actions">${btns}</div>` : "")
@@ -566,6 +596,11 @@ export default {
   sideNames: {r: "White", y: "Black"},
   aspect: 1,
   features: {clock: false},
+  options: [{
+    id: "scenes", title: "Pictures", default: "theme",
+    help: "By the clock: night from 6 pm to 7 am. Through the game: day, then dusk, then night by the last rounds.",
+    choices: [["theme", "Follow the theme"], ["day", "Day"], ["night", "Night"], ["clock", "By the clock"], ["game", "Through the game"]],
+  }],
   soundHelp: "Dice, footsteps round the square and coins changing hands.",
   reasons: {
     rounds: "The market closes after 20 rounds",

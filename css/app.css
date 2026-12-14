@@ -559,8 +559,13 @@ dialog::backdrop { background: rgba(8, 14, 13, 0.55); }
 .seg button { border: 0; background: none; padding: 10px; border-radius: 9px; font-weight: 600; color: var(--muted); cursor: pointer; }
 .seg button[aria-checked="true"] { background: var(--brass); color: var(--brass-ink); }
 
+.switch-row[hidden] { display: none; }
 .switch-row { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 6px 2px; cursor: pointer; }
 .switch-row span { display: grid; gap: 2px; }
+.select-row select {
+  flex: none; max-width: 48%; font: inherit; font-size: 15px; padding: 8px 10px; border-radius: 10px;
+  border: 1px solid var(--line, #888); background: var(--surface, transparent); color: inherit;
+}
 .switch-row small { color: var(--muted); font-size: 13px; line-height: 1.35; }
 .switch-row input {
   appearance: none;
@@ -1129,6 +1134,8 @@ svg.moles .mo-eye { fill: var(--mo-eye); }
   font-family: var(--display); font-size: 1.05em;
 }
 .mk-card span { display: block; font-family: var(--ui); font-size: 0.8em; font-weight: 650; opacity: 0.75; }
+.mk-card:has(svg) { display: flex; align-items: center; gap: 0.6em; padding: 0.3em 0.6em 0.3em 0.3em; text-align: left; font-size: 0.92em; line-height: 1.22; }
+.mk-card svg { flex: none; width: 5.6em; height: 3.9em; border-radius: 5px; }
 .mk-story { font-size: 0.95em; }
 .mk-prompt { font-weight: 600; }
 .mk-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 0.45em; }
@@ -1199,4 +1206,12 @@ svg.moles .mo-eye { fill: var(--mo-eye); }
 @keyframes mk-bob { from { transform: translateY(0); } to { transform: translateY(-1.2px); } }
 @keyframes mk-flap { from { transform: scaleY(1); } to { transform: scaleY(-0.6); } }
 @keyframes mk-fly { from { translate: -30px 0; } to { translate: 130px -10px; } }
+/* Townsfolk: across the picture, legs and arms swinging. */
+.live .a-walk { animation: mk-walk 30s linear infinite; }
+.live .a-lega, .live .a-legb, .live .a-arma, .live .a-armb { transform-box: fill-box; transform-origin: 50% 0; animation: mk-stride 0.7s ease-in-out infinite alternate; }
+.live .a-legb, .live .a-arma { animation-direction: alternate-reverse; }
+.live .a-stepbob { animation: mk-stepbob 0.35s ease-in-out infinite alternate; }
+@keyframes mk-walk { from { transform: translateX(var(--a)); } to { transform: translateX(var(--b)); } }
+@keyframes mk-stride { from { transform: rotate(-24deg); } to { transform: rotate(24deg); } }
+@keyframes mk-stepbob { from { transform: translateY(0); } to { transform: translateY(-0.7px); } }
 @media (prefers-reduced-motion: reduce) { .live * { animation: none !important; } }

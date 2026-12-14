@@ -30,15 +30,25 @@ const PAL = {
 /** CSS for the palette: night by default, day in light mode (as the app's own themes do).
  *  .sc-day and .sc-night force one look inside an element (for previews). */
 export function paletteCss() {
-  const set = k => Object.entries(PAL).map(([n, v]) => `--sc-${n}:${v[k]}`).join(";")
-  const light = [':root[data-theme="light"]', '.sc-day']
+  const set = k => Object.entries(PAL).map(([n, v]) => `--sc-${n}:${k === 2 ? DUSK[n] || `color-mix(in srgb,${v[0]} 55%,${v[1]})` : v[k]}`).join(";")
+  // The street colour, toned down after dark so bright awnings don't glare.
+  const tint = (sel, pct, imp = "") => `${sel} [style*="--tint"]{--sc-tint:${pct < 100 ? `color-mix(in srgb,var(--tint) ${pct}%,#000)` : "var(--tint)"}${imp}}`
+  const light = ':root[data-theme="light"]'
   const auto = ':root:not([data-theme="dark"]):not([data-theme="oled"])'
-  const show = (sel, on, off) => `${sel} .mk-${on}{display:inline}${sel} .mk-${off}{display:none}`
-  return `:root,.sc-night{${set(1)}}.mk-day{display:none}.sc-night .mk-night{display:inline}.sc-night .mk-day{display:none}
-${light.join(",")}{${set(0)}}${light.map(sel => show(sel, "day", "night")).join("")}
-@media (prefers-color-scheme: light){${auto}{${set(0)}}${show(auto, "day", "night")}}
-.sc-night{${set(1)}}.sc-night .mk-night{display:inline!important}.sc-night .mk-day{display:none!important}
-.sc-day .mk-day{display:inline!important}.sc-day .mk-night{display:none!important}`
+  const show = (sel, on, off, imp = "") => `${sel} .mk-${on}{display:inline${imp}}${sel} .mk-${off}{display:none${imp}}`
+  const I = "!important"
+  return `:root{${set(1)}}.mk-day{display:none}${tint(":root", 80)}
+${light}{${set(0)}}${show(light, "day", "night")}${tint(light, 100)}
+@media (prefers-color-scheme: light){${auto}{${set(0)}}${show(auto, "day", "night")}${tint(auto, 100)}}
+.sc-night{${set(1)}}${show(".sc-night", "night", "day", I)}${tint(".sc-night", 80, I)}
+.sc-dusk{${set(2)}}${show(".sc-dusk", "night", "day", I)}${tint(".sc-dusk", 90, I)}
+.sc-day{${set(0)}}${show(".sc-day", "day", "night", I)}${tint(".sc-day", 100, I)}`
+}
+
+/** Evening: a sunset sky and lit windows; everything else halfway between day and night. */
+const DUSK = {
+  skytop: "#484a77", sky: "#f57d4a", haze: "#fca790", far: "#7a3045", far2: "#9e4539",
+  glass: "#fbb954", glasslt: "#fbff86", flame: "#fbff86", water: "#4d65b4", waterlt: "#f68181",
 }
 
 /** Shared gradients (one copy per page): light, shade, glows, glass, water. Stops use the palette. */
@@ -52,6 +62,8 @@ export function sceneDefs() {
     lin("mkg-sy", [0, 1], stop(0, "#fff", 0.28) + stop(0.5, "#fff", 0) + stop(1, "#000", 0.2)) +
     lin("mkg-eave", [0, 1], stop(0, "#000", 0.42) + stop(1, "#000", 0)) +
     lin("mkg-up", [0, 1], stop(0, "#fff", 0) + stop(1, "#fff", 1)) +
+    lin("mkg-dn", [0, 1], stop(0, "#fff", 1) + stop(1, "#fff", 0)) +
+    `<mask id="mkm-dn" maskContentUnits="objectBoundingBox"><rect width="1" height="1" fill="url(#mkg-dn)"/></mask>` +
     `<mask id="mkm-up" maskContentUnits="objectBoundingBox"><rect width="1" height="1" fill="url(#mkg-up)"/></mask>` +
     rad("mkg-glow", stop(0, "#fbff86", 0.9) + stop(0.35, "#fb6b1d", 0.35) + stop(1, "#fb6b1d", 0)) +
     rad("mkg-sun", stop(0, "#fbff86", 0.7) + stop(1, "#fbff86", 0)) +
@@ -64,7 +76,7 @@ export function sceneDefs() {
 
 const G = 86 // ground line
 const c = n => `var(--sc-${n})`
-const T = "var(--tint)"
+const T = "var(--sc-tint, var(--tint))"
 const n1 = v => Math.round(v * 10) / 10
 const O = ` stroke="var(--sc-line)" stroke-width="0.6" stroke-opacity="0.7" stroke-linejoin="round"`
 const SX = "url(#mkg-sx)"
@@ -97,7 +109,7 @@ function cloud(x, y, s, d) {
 }
 
 function sky(rnd, {far = true} = {}) {
-  let s = R(0, 0, 100, 100, c("sky")) + R(0, 0, 100, 60, "url(#mkg-top)") + R(0, 40, 100, 48, c("haze"), ` mask="url(#mkm-up)"`)
+  let s = R(0, 0, 100, 100, c("sky")) + R(0, 0, 100, 62, c("skytop"), ` mask="url(#mkm-dn)"`) + R(0, 0, 100, 60, "url(#mkg-top)") + R(0, 40, 100, 48, c("haze"), ` mask="url(#mkm-up)"`)
   s += g(C(84, 15, 18, "url(#mkg-sun)") + C(84, 15, 6.5, c("sun")) + cloud(16 + rnd() * 10, 14 + rnd() * 6, 1, -rnd() * 30) + cloud(56 + rnd() * 10, 26, 0.75, -rnd() * 30), ` class="mk-day"`)
   let stars = ""
   for (let i = 0; i < 12; i++) stars += C(rnd() * 100, rnd() * 50, 0.35 + rnd() * 0.55, c("star"), ` class="a-twinkle"${delay(-rnd() * 3)}`)
@@ -640,3 +652,248 @@ export const tintStyle = i => {
   const gr = SPACES[i].group
   return gr ? `--tint:var(--mk-${GROUPS[gr].tint})` : "--tint:var(--sc-c3)"
 }
+
+/* ---------- Townsfolk ---------- */
+
+/** Someone walking to the right, feet at (0, 0), about 20 tall. */
+function person(rnd) {
+  const pick = a => a[Math.floor(rnd() * a.length)]
+  const coat = c(pick(["wood", "sage", "lilac", "slate", "woodlt", "tiledk", "c2", "stonedk", "thatchdk"]))
+  const hose = c(pick(["wooddk", "slate", "thatchdk", "metal"]))
+  const leg = (x, cls) => g(R(x, -8.4, 2, 7.6, hose) + E(x + 1.4, -0.6, 1.8, 0.9, c("wooddk")), ` class="${cls}"`)
+  let s = leg(-2.2, "a-legb") + leg(0.2, "a-lega")
+  s += g(R(-1.6, -15.6, 1.9, 7, coat, O) + C(-0.65, -8.4, 1, c("skin")), ` class="a-armb"`)
+  s += P(`M-4.2 -7.6L-3.1 -16.2Q0 -17.6 3.1 -16.2L4.2 -7.6Z`, coat, O) + P(`M-4.2 -7.6L-3.1 -16.2Q0 -17.6 3.1 -16.2L4.2 -7.6Z`, SX) + R(-3.7, -11.8, 7.4, 1.1, c("wooddk"))
+  s += C(0.6, -19.2, 2.7, c("skin"), O) + C(2.2, -19.6, 0.35, c("line"))
+  const hat = pick(["hood", "cap", "straw", "hair", "coif"])
+  if (hat === "hood") s += P(`M-2.6 -16.4Q-3.4 -22.8 0.8 -22.6Q3.9 -22.3 3.5 -19.8L1.9 -21Q-0.8 -20.8 -1 -16.6Z`, coat, O)
+  else if (hat === "cap") s += P(`M-2.3 -20.6Q0.6 -24.6 3.6 -20.6Z`, c(pick(["c1", "c4", "c5", "tiledk"])), O) + E(2.8, -20.6, 2.2, 0.6, c("wooddk"))
+  else if (hat === "straw") s += E(0.6, -20.9, 4.8, 1.1, c("thatch"), O) + P(`M-1.7 -20.9Q0.6 -24.6 2.9 -20.9Z`, c("thatch"), O)
+  else if (hat === "coif") s += P(`M-2.3 -18Q-2.9 -22.8 0.8 -22.6Q3.9 -22.4 3.2 -20.4L1 -21.2Q-0.9 -20.4 -1.2 -17.8Z`, c("white"), O)
+  else s += P(`M-2.2 -19.2Q-2.4 -22.6 0.8 -22.3Q3.4 -22.1 3.2 -20.6Q0.6 -21.4 -0.6 -18.6Z`, c(pick(["wooddk", "thatchdk", "tiledk"])))
+  const carry = pick(["basket", "sack", "lantern", "lantern", "none"])
+  let arm = R(-0.6, -15.6, 1.9, 7, coat, O) + C(0.35, -8.4, 1, c("skin"))
+  if (carry === "basket") arm += P(`M-1.6 -7.8h4.4l-0.7 3.4h-3z`, c("thatch"), O) + E(0.6, -7.8, 1.6, 0.7, c("bread"))
+  else if (carry === "lantern") arm += L(`M0.4 -8.4v1.6`, c("metal"), 0.4) + E(0.4, -4.6, 6, 5, "url(#mkg-glow)", ` class="mk-night" opacity="0.75"`) +
+    P(`M-0.6 -6.8h2l-0.3 2.6h-1.4z`, c("flame"), ` stroke="var(--sc-metal)" stroke-width="0.4"`)
+  else if (carry === "sack") s += P(`M-5.6 -16.4q-1.6 4 0.4 7.4h3.4q1.2-4-0.6-7.6z`, c("stonelt"), O)
+  s += g(arm, ` class="a-arma"`)
+  return g(s, ` class="a-stepbob"`)
+}
+
+// Where people walk in each special picture (feet line and size); none on the hills.
+const PATHS = {"Windmill": null, "Sheriff": null, "Bridge Toll": {y: 65.6, s: 0.55}, "Watermill": {y: 81.4, s: 0.62}}
+
+/** Two passers-by for the large, moving picture of a space (not drawn on the small board). */
+export function townsfolk(i) {
+  const name = SPACES[i].name
+  const path = name in PATHS ? PATHS[name] : {y: 96, s: 0.9}
+  if (!path) return ""
+  const rnd = seeded(`${name} folk`)
+  let out = ""
+  for (let k = 0; k < 2; k++) {
+    const x0 = 25 + k * 45
+    const dur = 26 + rnd() * 14
+    const left = k === 1
+    const who = `<g transform="translate(${x0} ${n1(path.y + k * 1.5)}) scale(${n1(path.s * (1 + k * 0.08))})">${person(rnd)}</g>`
+    const walk = `<g class="a-walk" style="--a:${-(x0 + 15)}px;--b:${115 - x0}px;animation-duration:${n1(dur)}s;animation-delay:${n1(-rnd() * dur)}s">${who}</g>`
+    out += left ? `<g transform="matrix(-1 0 0 1 100 0)">${walk}</g>` : walk
+  }
+  return out
+}
+
+/* ---------- Town crier's cards ---------- */
+
+function road(rnd, y0 = 72) {
+  let s = grass(rnd, y0) + P(`M45 ${y0}H55L82 100H18Z`, c("ground")) + P(`M45 ${y0}H55L82 100H18Z`, SY, ` opacity="0.5"`)
+  s += L(`M47.5 ${y0 + 2}L36 100M52.5 ${y0 + 2}L64 100`, c("cobble"), 0.8)
+  return s
+}
+function signpost(x, y, arrows) {
+  let s = R(x - 1.3, y, 2.6, 96 - y, c("wood"), O) + R(x - 1.3, y, 2.6, 96 - y, SX)
+  arrows.forEach(([dir, body], k) => {
+    const ay = y + 2 + k * 9
+    const d = dir > 0 ? `M${x - 2} ${ay}h16l3.5 3.5l-3.5 3.5h-16z` : `M${x + 2} ${ay}h-16l-3.5 3.5l3.5 3.5h16z`
+    s += P(d, c("woodlt"), O) + P(d, SY) + body(dir > 0 ? x + 6.5 : x - 6.5, ay + 3.5)
+  })
+  return s
+}
+function cart(x, y, tilt = 0) {
+  const wheel = (cx, cy, r, cls = "") => g(C(cx, cy, r, "none", ` stroke="var(--sc-wooddk)" stroke-width="1.6"`) +
+    L(`M${cx - r} ${cy}h${2 * r}M${cx} ${cy - r}v${2 * r}M${n1(cx - r * 0.7)} ${n1(cy - r * 0.7)}l${n1(r * 1.4)} ${n1(r * 1.4)}M${n1(cx - r * 0.7)} ${n1(cy + r * 0.7)}l${n1(r * 1.4)} ${n1(-r * 1.4)}`, c("wood"), 0.7) +
+    C(cx, cy, 1.3, c("metal")), cls)
+  let s = `<g transform="rotate(${tilt} ${x} ${y})">` + R(x - 22, y - 12, 40, 8, c("woodlt"), O) + R(x - 22, y - 12, 40, 8, SY) +
+    L(`M${x - 22} ${y - 8}h40M${x - 12} ${y - 12}v8M${x} ${y - 12}v8M${x + 10} ${y - 12}v8`, c("wood"), 0.5) +
+    L(`M${x + 18} ${y - 6}l16 4`, c("wooddk"), 1.4) + E(x - 10, y - 13, 6, 3, c("stonelt"), O) + E(x + 2, y - 13.5, 5, 3.4, c("thatch"), O) +
+    wheel(x - 14, y - 2, 7) + `</g>`
+  return {s, wheel}
+}
+function stall(x, y, w, awn) {
+  return R(x + 1, y - 18, 1.4, 18, c("wooddk")) + R(x + w - 2.4, y - 18, 1.4, 18, c("wooddk")) + awning(x + 2, w - 4, y - 24, 7).replaceAll(T, awn) +
+    R(x, y - 10, w, 3, c("wood"), O) + R(x + 2, y - 7, w - 4, 7, c("wooddk"), ` opacity="0.6"`)
+}
+function figure(rnd, x, y, sc, extra = "") {
+  return `<g transform="translate(${x} ${y}) scale(${sc})">${person(rnd)}${extra}</g>`
+}
+const sparkles = (pts) => pts.map(([x, y, r], i) => P(`M${x} ${y - r}L${n1(x + r * 0.25)} ${n1(y - r * 0.25)}L${x + r} ${y}L${n1(x + r * 0.25)} ${n1(y + r * 0.25)}L${x} ${y + r}L${n1(x - r * 0.25)} ${n1(y + r * 0.25)}L${x - r} ${y}L${n1(x - r * 0.25)} ${n1(y - r * 0.25)}Z`, "#fff", ` class="a-twinkle"${delay(-i * 0.7)}`)).join("")
+const purse = (x, y, s = 1) => P(`M${x - 6 * s} ${y}q-1-${8 * s} ${6 * s}-${9 * s}q${7 * s} 1 ${6 * s} ${9 * s}z`, c("hide"), O) + P(`M${x - 6 * s} ${y}q-1-${8 * s} ${6 * s}-${9 * s}q${7 * s} 1 ${6 * s} ${9 * s}z`, SX) +
+  L(`M${n1(x - 2.4 * s)} ${n1(y - 8.4 * s)}q${n1(2.4 * s)} ${n1(1.6 * s)} ${n1(4.8 * s)} 0`, c("wooddk"), 0.8 * s) + P(`M${n1(x - 2 * s)} ${n1(y - 8.8 * s)}l-1.4-2.4l2.4 1zM${n1(x + 2 * s)} ${n1(y - 8.8 * s)}l1.4-2.4l-2.4 1z`, c("hide"), O)
+
+const CARD_ART = [
+  // Market day: the guild pays you.
+  () => {
+    const rnd = seeded("card market day")
+    let s = sky(rnd) + cobbles(rnd)
+    s += stall(-6, 86, 30, c("c4")) + stall(76, 86, 30, c("c2"))
+    let bunting = L(`M0 44Q50 58 100 44`, c("wooddk"), 0.5)
+    for (let i = 0; i < 9; i++) {
+      const x = 6 + i * 11
+      const y = 44 + Math.sin((x / 100) * Math.PI) * 7
+      bunting += P(`M${x} ${n1(y)}h5l-2.5 4.4z`, c(["c1", "c3", "c4", "c2", "c6", "c5"][i % 6]))
+    }
+    s += g(bunting, ` class="a-sway"`)
+    s += R(28, 80, 44, 3, c("wood"), O) + R(31, 83, 2.4, 9, c("wooddk")) + R(66.6, 83, 2.4, 9, c("wooddk"))
+    s += P(`M36 68l2-8h24l2 8z`, c("wooddk"), O) + R(36, 68, 28, 12, c("wood"), O) + R(36, 68, 28, 12, SX) + L(`M36 72h28M50 68v12`, c("metal"), 0.9) + C(50, 74.5, 1.3, c("gold"))
+    s += E(50, 67.6, 12.5, 3.6, c("gold"), O) + coins(42, 66, 3) + coins(57, 65.6, 4) + coins(50, 64.6, 2)
+    return s + sparkles([[44, 60, 2.2], [58, 59, 1.8], [52, 56, 1.4]])
+  },
+  // The cart loses a wheel.
+  () => {
+    const rnd = seeded("card cart")
+    let s = sky(rnd) + road(rnd)
+    const {s: body, wheel} = cart(40, 88, -9)
+    s += body + P(`M64 94q4-2 8-1M70 90q3-1 5 0`, "none", ` stroke="var(--sc-stonelt)" stroke-width="1" opacity="0.7"`)
+    s += E(82, 95.6, 7, 1.4, "#000", ` opacity="0.2"`) + wheel(82, 88.6, 7, ` class="a-spin"`)
+    s += E(34, 93, 4.2, 2.6, c("stonelt"), O) + E(27, 94, 3.6, 2.4, c("thatch"), O)
+    return s
+  },
+  // A pilgrim buys your wares.
+  () => {
+    const rnd = seeded("card pilgrim")
+    let s = sky(rnd) + cobbles(rnd)
+    s += stall(10, 88, 38, T) + display("bakers", 13, 77.6, 32)
+    const extra = L(`M5 -26v27`, c("wood"), 1.1) + E(5.4, -18, 1.6, 2.1, c("thatch"), O) +
+      E(0.6, -21, 6.2, 1.3, c("wood"), O) + P(`M-2 -21Q0.6 -25 3.2 -21Z`, c("wood"), O) + P(`M-0.4 -21.8l1-1.6l1 1.6z`, "#fff")
+    s += figure(rnd, 66, 95, 1.7, extra)
+    s += C(56, 79, 1.6, c("gold"), O) + sparkles([[54, 75, 1.6]])
+    return s
+  },
+  // A lost wager at the inn.
+  () => {
+    const rnd = seeded("card wager")
+    let s = sky(rnd) + cobbles(rnd)
+    s += house({x: -4, w: 108, h: 44, wall: "white", beam: "wooddk", roof: "tiledk", type: "side", roofH: 10})
+    s += win(10, 52, 12, 10) + win(78, 52, 12, 10) + door(44, 12, 20, c("door")) + lantern(60, 58)
+    s += R(18, 80, 64, 3, c("wood"), O) + R(22, 83, 2.6, 10, c("wooddk")) + R(75.4, 83, 2.6, 10, c("wooddk"))
+    const mug = x => R(x, 72, 6, 8, c("woodlt"), O + ` rx="1"`) + L(`M${x} 74h6M${x} 78h6`, c("metal"), 0.5) + P(`M${x + 6} 74q3 0 3 2.4t-3 2.4`, "none", ` stroke="var(--sc-woodlt)" stroke-width="1"`) + E(x + 3, 72, 3.4, 1.4, "#fff")
+    s += mug(26) + mug(66)
+    const die = (x, y, pips, r) => `<g transform="rotate(${r} ${x + 3} ${y + 3})">` + R(x, y, 6, 6, "#fff", O + ` rx="1.2"`) + pips.map(([a, b]) => C(x + a, y + b, 0.6, c("line"))).join("") + `</g>`
+    s += die(42, 74, [[1.5, 1.5], [3, 3], [4.5, 4.5]], -12) + die(51, 74.4, [[1.5, 1.5], [4.5, 4.5]], 8)
+    return s + coins(60, 79.6, 3)
+  },
+  // Walk to the Market Cross.
+  () => {
+    const rnd = seeded("card cross")
+    let s = sky(rnd) + road(rnd)
+    s += R(48.4, 56, 3.2, 14, c("stonelt"), O) + R(45, 59, 10, 2.6, c("stonelt"), O) + R(44, 70, 12, 2.4, c("stone"), O)
+    const cross = (x, y) => L(`M${x} ${y - 2.4}v4.8M${x - 1.8} ${y - 0.8}h3.6`, c("wooddk"), 0.9)
+    s += signpost(26, 66, [[1, cross], [-1, (x, y) => coins(x, y + 1.6, 2)]])
+    return s + sparkles([[50, 52, 2]])
+  },
+  // Ride to the nearest mill.
+  () => {
+    const rnd = seeded("card mill")
+    let s = sky(rnd) + road(rnd, 74)
+    s += P(`M56 75Q74 58 100 66V75Z`, c("grass2"))
+    let sails = ""
+    for (let k = 0; k < 4; k++) sails += R(77.4, 46, 1.2, 11, c("white"), ` transform="rotate(${k * 90} 78 57)"`)
+    s += R(75, 57, 6, 8, c("woodlt"), O) + P(`M74.4 57l3.6-3l3.6 3z`, c("thatch"), O) + g(sails + C(78, 57, 0.9, c("metal")), ` class="a-spin"`)
+    const wheel = (x, y) => C(x, y, 2.4, "none", ` stroke="var(--sc-wooddk)" stroke-width="0.8"`) + L(`M${x - 2.4} ${y}h4.8M${x} ${y - 2.4}v4.8`, c("wooddk"), 0.5)
+    s += signpost(30, 64, [[1, wheel]])
+    const shoe = L(`M-3 3v-3a3 3 0 0 1 6 0v3`, c("steel"), 1.4)
+    return s + `<g transform="translate(60 92) rotate(-14)">${shoe}</g>`
+  },
+  // Take the road to the nearest gate.
+  () => {
+    const rnd = seeded("card gate")
+    let s = sky(rnd, {far: false}) + road(rnd, 70)
+    s += R(36, 50, 28, 20, c("stone"), O) + R(30, 44, 10, 26, c("stone"), O) + R(60, 44, 10, 26, c("stone"), O)
+    for (const x of [30, 60]) s += P(`M${x - 1} 44l6-9l6 9z`, c("slate"), O) + L(`M${x + 5} 35v-5`, c("wooddk"), 0.5) + P(`M${x + 5} 30h5l-1.4 1.6l1.4 1.6h-5z`, c("c3"), ` class="a-wave"`)
+    for (let x = 36; x < 64; x += 4) s += R(x, 47.4, 2.4, 2.6, c("stone"), O)
+    s += P(`M44.6 70V61a5.4 5.4 0 0 1 10.8 0V70Z`, c("door"), O) + win(33, 52, 3.4, 4, false) + win(63.6, 52, 3.4, 4, false)
+    return s + R(30, 50, 40, 20, SX)
+  },
+  // The sheriff's men march you to the stocks.
+  () => {
+    const rnd = seeded("card sheriff")
+    let s = sky(rnd) + grass(rnd)
+    s += R(18, 70, 2.4, 16, c("wooddk")) + R(48, 70, 2.4, 16, c("wooddk")) + R(14, 62, 40, 9, c("woodlt"), O) + L(`M14 66.5H54`, c("wooddk"), 0.6)
+    for (const x of [24, 34, 44]) s += C(x, 66.5, 2.2, c("door"))
+    const helm = P(`M-2.6 -20.6Q0.6 -25.6 3.8 -20.6Z`, c("steel"), O) + E(0.6, -20.6, 4.4, 0.9, c("steel"), O) +
+      L(`M5.4 -30v31`, c("wooddk"), 0.9) + P(`M5.4 -30l-2.6 3.4l2.6 1.8l3-1.6z`, c("steel"), O) +
+      P(`M-3.6 -15.4l7.2 0l-0.4 4.6l-3.2 1.4l-3.2-1.4z`, c("c1"), O) + P(`M0 -14.4l0.6 1.2h1.3l-1 0.8l0.4 1.3l-1.3-0.8l-1.3 0.8l0.4-1.3l-1-0.8h1.3z`, c("gold"))
+    return s + figure(rnd, 74, 96, 1.6, helm)
+  },
+  // Repairs.
+  () => {
+    const rnd = seeded("card repairs")
+    let s = sky(rnd) + cobbles(rnd)
+    s += house({x: 16, w: 56, h: 34, wall: "peach", roof: "tile", type: "gable", roofH: 20}) + win(24, 60, 8, 7) + win(56, 60, 8, 7) + door(40, 10, 16)
+    s += P(`M48 44l6-3l4 2l-6 3z`, c("door"))
+    s += L(`M70 88L60 34M78 88L68 34`, c("wood"), 1.2)
+    let rungs = ""
+    for (let k = 1; k < 9; k++) rungs += `M${n1(70 - k * 1.85)} ${n1(88 - k * 6)}h8`
+    s += L(rungs, c("wood"), 0.9)
+    s += g(P(`M58 30l4-1.6l3 2.6l-4 1.6z`, c("tile"), O), ` class="a-bob"`)
+    s += R(82, 82, 10, 4, c("tile"), O) + R(83, 78, 10, 4, c("tiledk"), O) + R(10, 82, 7, 4, c("metal"), O) + L(`M12 82l5-7`, c("wood"), 1.2) + R(15.6, 73.4, 4, 2.4, c("metal"), ` transform="rotate(-54 17 75)"`)
+    return s + barrel(4, 86, 0.8)
+  },
+  // Go back three spaces.
+  () => {
+    const rnd = seeded("card back")
+    let s = sky(rnd) + road(rnd)
+    const step = (x, y, r) => `<g transform="rotate(${r} ${x} ${y})">${E(x, y, 1.6, 2.6, c("wooddk"), ` opacity="0.55"`)}${E(x, y - 3.6, 1.2, 1.1, c("wooddk"), ` opacity="0.55"`)}</g>`
+    s += step(62, 96, -70) + step(54, 92, -74) + step(46, 95, -70) + step(38, 91, -76) + step(31, 94, -70)
+    s += P(`M66 64Q50 46 32 60l-2.6-3.6l-2.4 10.4l10.4-1.6l-3-3Q50 52 62 68Z`, "#fff", O + ` class="a-bob"`)
+    s += signpost(80, 62, [[-1, (x, y) => C(x - 3, y, 1, c("line")) + C(x, y, 1, c("line")) + C(x + 3, y, 1, c("line"))]])
+    return s
+  },
+  // Summoned to the Guildhall.
+  () => {
+    let s = guildhall()
+    s += P(`M24 70h52v20H24z`, c("stonelt"), O) + P(`M24 70h52v20H24z`, SY) + E(24, 80, 2.6, 10, c("thatch"), O) + E(76, 80, 2.6, 10, c("thatch"), O)
+    s += L(`M32 75h30M32 79h36M32 83h26`, c("line"), 0.7)
+    s += P(`M62 86l-2 7l2.6-1.6l1.6 2.4l1-7z`, c("c1")) + C(63.4, 85.4, 3.4, c("c1"), O) + C(63.4, 85.4, 1.6, c("tiledk"))
+    return s
+  },
+  // A purse on the road.
+  () => {
+    const rnd = seeded("card purse")
+    let s = sky(rnd) + road(rnd)
+    s += E(50, 93, 13, 2, "#000", ` opacity="0.18"`) + purse(48, 92.6, 1.8) + coins(62, 94, 3) + E(67, 96, 2.6, 1, c("gold"), O) + E(36, 96, 2.6, 1, c("gold"), O) + E(58, 97, 2.6, 1, c("gold"), O)
+    return s + sparkles([[52, 70, 2.6], [64, 82, 1.8], [38, 78, 1.6]]) + P(`M16 86l2-5l3 1l2-3l2 4l2-1l1 4z`, c("grass2")) + P(`M80 88l2-5l3 1l2-3l2 4l2-1l1 4z`, c("grass2"))
+  },
+  // Tithe.
+  () => {
+    const rnd = seeded("card tithe")
+    let s = sky(rnd) + grass(rnd)
+    s += house({x: 20, w: 60, h: 30, wall: "stone", stone: true, roof: "thatch", type: "thatch", roofH: 22})
+    s += P(`M40 86V68h20v18z`, c("door"), O) + L(`M50 68v18M40 68l20 18M60 68L40 86`, c("wood"), 0.8)
+    const sheaf = x => {
+      let ears = ""
+      for (let k = -3; k <= 3; k++) ears += E(x + k * 1.5, 70.6 + Math.abs(k) * 0.9, 1.1, 2.6, c("thatch"), O + ` transform="rotate(${k * 12} ${x + k * 1.5} ${70.6 + Math.abs(k) * 0.9})"`)
+      return P(`M${x - 4.6} 86l2.6-13h4l2.6 13z`, c("thatch"), O) + L(`M${x - 2.6} 86l1.4-12M${x + 2.6} 86l-1.4-12M${x} 86v-12`, c("thatchdk"), 0.5) + ears + R(x - 3, 78, 6, 1.6, c("wooddk"))
+    }
+    s += sheaf(14) + sheaf(86) + sheaf(92)
+    s += E(30, 92, 5, 4, c("stonelt"), O) + E(68, 93, 5.4, 4.2, c("stonelt"), O) + P(`M27 89h6M65 90h6`, "none", ` stroke="var(--sc-wooddk)" stroke-width="0.8"`)
+    return s
+  },
+]
+
+const cardCache = new Map()
+/** The picture for card k of rules.CARDS. */
+export function cardScene(k) {
+  if (!cardCache.has(k)) cardCache.set(k, (CARD_ART[k] || CARD_ART[0])())
+  return cardCache.get(k)
+}
+export const CARD_COUNT = CARD_ART.length
