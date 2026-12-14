@@ -1,6 +1,7 @@
 # Table Games
 
-Two-player (hot-seat) games for one phone or tablet: chess, checkers, reversi, Connect Four and air hockey. It's a PWA, so it
+Two-player (hot-seat) games for one phone or tablet: chess, checkers, reversi, Connect Four, air hockey and Craters
+(turn-based artillery on an island you blow apart). It's a PWA, so it
 works fully offline once installed. The start screen is a game picker; every game shares the same clocks, undo, snapshots,
 score, themes and face-to-face mode, and keeps its own saves and score.
 
@@ -13,7 +14,7 @@ Built on:
 - Fraunces font (SIL OFL)
 
 Reversi and Connect Four rules and the air hockey physics are small and written here (`js/games/`), with tests:
-`node tools/test-rules.mjs`. Air hockey is real-time, so it runs its own full-screen table instead of the turn-based shell.
+`node tools/test-rules.mjs`. Air hockey and Craters run in their own full-screen view (`js/arena.js`) instead of the turn-based shell.
 
 Sounds are synthesized with Web Audio, so there are no audio files.
 

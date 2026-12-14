@@ -19,7 +19,7 @@
   <link rel="stylesheet" href="css/app.css">
   <script>
     // Apply the saved theme before first paint to avoid a flash.
-    document.documentElement.dataset.view = /[?&]game=airhockey/.test(location.search) ? "arena" : /[?&]game=\w/.test(location.search) ? "game" : "hub"
+    document.documentElement.dataset.view = /[?&]game=(airhockey|craters)\b/.test(location.search) ? "arena" : /[?&]game=\w/.test(location.search) ? "game" : "hub"
     try {
       const p = JSON.parse(localStorage.getItem("games.prefs") || localStorage.getItem("chess.prefs") || "{}")
       const t = p.theme
@@ -56,6 +56,13 @@
 
 <div class="arena" id="arena">
   <canvas id="rink" aria-label="Air hockey table"></canvas>
+  <div class="arena-controls" id="arena-controls" hidden>
+    <button type="button" id="cr-left" aria-label="Walk left"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button>
+    <button type="button" id="cr-right" aria-label="Walk right"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button>
+    <button type="button" id="cr-jump">Jump</button>
+    <button type="button" id="cr-weapon">Shell</button>
+    <span class="cr-hint">Drag on the field to aim</span>
+  </div>
   <button type="button" class="ar-pause" id="ar-pause" aria-label="Pause">
     <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6v12M15 6v12"/></svg>
   </button>

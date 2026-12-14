@@ -4,6 +4,7 @@ import assert from "node:assert/strict"
 import * as R from "../js/games/reversi.js"
 import * as C from "../js/games/connect4.js"
 import * as H from "../js/games/airhockey.js"
+import * as K from "../js/games/craters.js"
 
 let n = 0
 const test = (name, fn) => { fn(); n++; console.log("ok -", name) }
@@ -138,6 +139,39 @@ test("air hockey: a mallet swing sends a resting puck away, never faster than th
     H.step(w, 1 / 60, {b: {x: 0.5, y: 1.0 + (i % 2) * 0.6}})
     assert.ok(Math.hypot(w.puck.vx, w.puck.vy) <= 5.2 + 1e-9)
     if (w.puck.x < -1) break
+  }
+})
+
+test("craters: the same seed always builds the same island", () => {
+  const a = K.buildTerrain(1234)
+  const b = K.buildTerrain(1234)
+  assert.deepEqual(a, b)
+  assert.notDeepEqual(a, K.buildTerrain(99))
+})
+
+test("craters: a blast digs a round hole, and replaying craters rebuilds it", () => {
+  const solid = K.buildTerrain(5)
+  const x = 480
+  let y = 0
+  while (!K.isSolid(solid, x, y)) y++
+  const cy = y + 10
+  K.carve(solid, x, cy, 20)
+  assert.equal(K.isSolid(solid, x, cy), false)
+  assert.equal(K.isSolid(solid, x + 19, cy), false)
+  assert.equal(K.isSolid(solid, x, cy + 25), true)
+  assert.deepEqual(K.buildTerrain(5, [[x, cy, 20]]), solid)
+})
+
+test("craters: every soldier starts on dry land, teams alternating", () => {
+  for (let seed = 1; seed < 200; seed++) {
+    const solid = K.buildTerrain(seed)
+    const pos = K.startPositions(seed, solid)
+    assert.equal(pos.length, 6)
+    for (const p of pos) {
+      assert.ok(p.y < K.WATER - 4, `seed ${seed}: soldier at ${p.x},${p.y} is in the water`)
+      assert.ok(K.isSolid(solid, p.x, p.y + 1) && !K.isSolid(solid, p.x, p.y))
+    }
+    assert.deepEqual(pos.map(p => p.team).join(""), "ababab")
   }
 })
 

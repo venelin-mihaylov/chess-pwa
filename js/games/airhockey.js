@@ -1,8 +1,9 @@
 // Air hockey for two on one screen. Each player drags the mallet on their own half;
 // first to 7 goals wins. Physics runs in table units: the table is 1 wide and L long.
-import {$, load, store, toast} from "../common.js"
-import {prefs, savePrefs, applyTheme, setupThemePicker, onThemeChange} from "../theme.js"
-import {play, unlockAudio, setSoundEnabled} from "../sounds.js"
+import {$, load, store} from "../common.js"
+import {applyTheme, setupThemePicker, onThemeChange} from "../theme.js"
+import {play, unlockAudio} from "../sounds.js"
+import {setupArena} from "../arena.js"
 
 export const MALLET = 0.085
 export const PUCK = 0.05
@@ -303,7 +304,6 @@ function run() {
   const targets = {b: null, t: null}
   const pointers = new Map() // pointerId -> side
 
-  setSoundEnabled(prefs.sound)
   onThemeChange(() => { colors = themeColors() })
   setupThemePicker(preview)
   applyTheme()
@@ -462,22 +462,31 @@ function run() {
   }
 
   /* Pause / result card */
-  const card = $("#arena-card")
+  const card = setupArena({
+    onPause: () => setPaused(true),
+    onResume: () => setPaused(false),
+    onNew: newGame,
+    onResetMatch() {
+      match.score = [0, 0]
+      store(KEY.match, match)
+      showCard()
+    },
+    save,
+  })
   function showCard() {
-    const title = $("#arena-title")
-    const sub = $("#arena-sub")
-    const resume = $("#ar-resume")
     if (result) {
-      title.textContent = `${nameOf(result)} wins`
-      sub.textContent = `${Math.max(...score)}–${Math.min(...score)}. Match ${match.score[0]}–${match.score[1]}.`
-      resume.hidden = true
+      card.show({
+        title: `${nameOf(result)} wins`,
+        sub: `${Math.max(...score)}–${Math.min(...score)}. Match ${match.score[0]}–${match.score[1]}.`,
+        canResume: false,
+      })
     } else {
-      title.textContent = pauseReason === "resume" ? "Game in progress" : "Paused"
-      sub.textContent = `${nameOf("b")} ${score[0]}, ${nameOf("t")} ${score[1]}. First to ${TARGET}.`
-      resume.hidden = false
+      card.show({
+        title: pauseReason === "resume" ? "Game in progress" : "Paused",
+        sub: `${nameOf("b")} ${score[0]}, ${nameOf("t")} ${score[1]}. First to ${TARGET}.`,
+        canResume: true,
+      })
     }
-    $("#ar-sound").textContent = prefs.sound ? "Sound: on" : "Sound: off"
-    card.hidden = false
   }
   function setPaused(p, reason = "paused") {
     if (result) return
@@ -485,7 +494,7 @@ function run() {
     pauseReason = reason
     pointers.clear()
     if (p) showCard()
-    else card.hidden = true
+    else card.hide()
     last = performance.now()
   }
   function newGame() {
@@ -493,42 +502,18 @@ function run() {
     result = null
     lastGoal = null
     goalUntil = 0
-    const L = world.L
-    world = newWorld(L)
+    world = newWorld(world.L)
     targets.b = targets.t = null
     pointers.clear()
     save()
-    card.hidden = true
+    card.hide()
     paused = false
     last = performance.now()
   }
-
-  $("#ar-pause").addEventListener("click", () => setPaused(true))
-  $("#ar-resume").addEventListener("click", () => setPaused(false))
-  $("#ar-new").addEventListener("click", newGame)
-  $("#ar-home").addEventListener("click", () => {
-    save()
-    const ref = document.referrer ? new URL(document.referrer) : null
-    if (ref && ref.origin === location.origin && ref.pathname === location.pathname && !ref.searchParams.has("game") && history.length > 1) history.back()
-    else location.replace("./")
-  })
-  $("#ar-sound").addEventListener("click", () => {
-    prefs.sound = !prefs.sound
-    savePrefs()
-    setSoundEnabled(prefs.sound)
-    $("#ar-sound").textContent = prefs.sound ? "Sound: on" : "Sound: off"
-  })
-  $("#ar-reset").addEventListener("click", () => {
-    match.score = [0, 0]
-    store(KEY.match, match)
-    toast("Match score reset")
-    showCard()
-  })
   document.addEventListener("visibilitychange", () => {
     if (document.hidden && !paused && !result) setPaused(true)
     save()
   })
-  window.addEventListener("pagehide", save)
   document.addEventListener("keydown", e => {
     if (e.key === " " || e.key === "Escape") {
       e.preventDefault()

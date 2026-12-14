@@ -821,6 +821,51 @@ html[data-view="hub"] body { overflow: auto; }
 :root[data-theme="oled"] .arena-card { background: rgba(0, 0, 0, 0.6); backdrop-filter: none; -webkit-backdrop-filter: none; }
 :root[data-theme="oled"] .ar-pause { background: #000; }
 
+/* ---------- Craters ---------- */
+:root {
+  --sky: var(--sq-light); --ground: var(--sq-dark); --ground-edge: #2b2b2b;
+  --water: #4b7399; --water-line: rgba(255, 255, 255, 0.45); --sky-ink: #1d1f1e;
+}
+:root[data-board="midnight"], .bd-midnight {
+  --sky: #000; --ground: #000; --ground-edge: #6a6a6a; --water: #000; --water-line: #2f6fb0; --sky-ink: #fff;
+}
+.arena[data-game="craters"] { display: flex; flex-direction: column; }
+.arena-controls {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 60px 6px 8px;
+  border-top: 1px solid var(--line);
+  background: var(--surface);
+}
+.arena-controls[hidden] { display: none; }
+.arena-controls button {
+  min-width: 56px;
+  height: 46px;
+  padding: 0 14px;
+  border-radius: 12px;
+  border: 1.5px solid var(--line);
+  background: var(--surface-2);
+  color: var(--ink);
+  font-weight: 650;
+  font-size: 15px;
+  cursor: pointer;
+  touch-action: none;
+  -webkit-user-select: none;
+  user-select: none;
+  display: grid;
+  place-items: center;
+}
+.arena-controls button:disabled { opacity: 0.35; }
+.arena-controls button:active:not(:disabled) { background: var(--bg); }
+.arena-controls svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
+.arena-controls[data-team="a"] { box-shadow: inset 0 3px 0 var(--c4-r-edge); }
+.arena-controls[data-team="b"] { box-shadow: inset 0 3px 0 var(--c4-y-edge); }
+.cr-hint { color: var(--muted); font-size: 13px; margin-left: 4px; }
+@media (max-width: 480px) { .cr-hint { display: none; } }
+.arena[data-game="craters"] .ar-pause { top: auto; bottom: calc(var(--sab) + 9px); right: calc(var(--sar) + 10px); left: auto; transform: none; }
+:root[data-theme="oled"] .arena-controls, :root[data-theme="oled"] .arena-controls button { background: #000; }
+
 /* ---------- Theme picker ---------- */
 .tp-live svg { display: block; width: 100%; height: auto; border-radius: 10px; }
 .ap-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }

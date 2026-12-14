@@ -7,8 +7,9 @@ const GAMES = {
   reversi: () => import("./games/reversi.js"),
   connect4: () => import("./games/connect4.js"),
   airhockey: () => import("./games/airhockey.js"),
+  craters: () => import("./games/craters.js"),
 }
-const REALTIME = new Set(["airhockey"])
+const REALTIME = new Set(["airhockey", "craters"])
 
 const id = new URLSearchParams(location.search).get("game")
 const known = Object.hasOwn(GAMES, id ?? "")
