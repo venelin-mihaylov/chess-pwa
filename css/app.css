@@ -1036,3 +1036,103 @@ svg.moles .mo-eye { fill: var(--mo-eye); }
   mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='7' y='2.5' width='10' height='19' rx='2.5'/%3E%3Cpath d='M11 18.5h2'/%3E%3C/svg%3E") center / contain no-repeat;
 }
 @media (max-width: 440px) { .arena[data-game="moles"] .mo-wname { display: none; } }
+
+/* ---------- Market Town ---------- */
+.tc-grid[hidden] { display: none; }
+/* Street colours: Paul Tol's colour-blind-safe "muted" scheme on light boards, his "light" scheme on black. */
+:root {
+  --mk-ink: #221d17; --mk-glyph: #2b251e; --mk-cell: var(--sq-light);
+  --mk-square: color-mix(in srgb, var(--sq-light) 80%, var(--sq-dark)); --mk-r: var(--c4-r); --mk-y: var(--c4-y);
+  --mk-line: var(--sq-dark); --mk-house: #fff; --mk-house-edge: #1d1a16; --mk-pawn: rgba(30, 22, 14, 0.42);
+  --mk-tenne: #999933; --mk-vert: #44aa99; --mk-celeste: #88ccee; --mk-purpure: #aa4499; --mk-murrey: #882255; --mk-azure: #332288;
+}
+:root[data-board="midnight"], .bd-midnight {
+  --mk-ink: #fff; --mk-glyph: #e8e8e8; --mk-cell: #000; --mk-square: #000; --mk-r: #ff3b5c; --mk-y: #fff04d;
+  --mk-line: #3d3d3d; --mk-house: #000; --mk-house-edge: #fff; --mk-pawn: rgba(255, 255, 255, 0.22);
+  --mk-tenne: #aaaa00; --mk-vert: #44bb99; --mk-celeste: #99ddff; --mk-purpure: #ffaabb; --mk-murrey: #ee8866; --mk-azure: #77aadd;
+}
+.app[data-game="market"] .board-frame { border-radius: 12px; }
+.mk-host { position: relative; }
+.mk-board .mk-bg { fill: var(--sq-dark); }
+.mk-board .mk-square { fill: var(--mk-square); }
+.mk-board .mk-cell { fill: var(--mk-cell); stroke: var(--mk-line); stroke-width: 3; }
+.mk-board .mk-space { cursor: pointer; }
+.mk-board .mk-glyph { fill: var(--mk-cell); stroke: var(--mk-glyph); stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; }
+.mk-board .mk-price { font: 700 25px var(--ui); fill: var(--mk-ink); text-anchor: middle; font-variant-numeric: tabular-nums; }
+.mk-board .mk-corner { font: 600 23px var(--display); fill: var(--mk-ink); text-anchor: middle; }
+.mk-board .mk-own.r { fill: var(--mk-r); }
+.mk-board .mk-own.y { fill: var(--mk-y); }
+.mk-board .mk-pawned { fill: var(--mk-pawn); }
+.mk-board .mk-house { fill: var(--mk-house); stroke: var(--mk-house-edge); stroke-width: 3; stroke-linejoin: round; }
+.mk-board .mk-pick { fill: none; stroke: var(--brass); stroke-width: 7; pointer-events: none; }
+.mk-board .mk-pick.give { stroke: var(--mk-ink); stroke-dasharray: 14 9; }
+.mk-board .mk-marks, .mk-board .mk-owners, .mk-board .mk-token { pointer-events: none; }
+.mk-board .mk-token.to-move { filter: drop-shadow(0 0 5px var(--brass)); }
+.mk-board .pc .disc { stroke-width: calc(var(--disc-edge-w) * 1.6); }
+.t-tenne { fill: var(--mk-tenne); --tint: var(--mk-tenne); }
+.t-vert { fill: var(--mk-vert); --tint: var(--mk-vert); }
+.t-celeste { fill: var(--mk-celeste); --tint: var(--mk-celeste); }
+.t-purpure { fill: var(--mk-purpure); --tint: var(--mk-purpure); }
+.t-murrey { fill: var(--mk-murrey); --tint: var(--mk-murrey); }
+.t-azure { fill: var(--mk-azure); --tint: var(--mk-azure); }
+
+.mk-centre {
+  position: absolute;
+  box-sizing: border-box;
+  display: flex; flex-direction: column; justify-content: center; align-items: center;
+  gap: 0.45em;
+  padding: 3% 4%;
+  overflow-y: auto;
+  text-align: center;
+  color: var(--mk-ink);
+  font-size: clamp(11px, calc(var(--bw, 400px) * 0.033), 16px);
+  line-height: 1.3;
+  transition: transform 0.4s ease;
+}
+.mk-centre.flip { transform: rotate(180deg); }
+.mk-centre p { margin: 0; }
+.mk-centre h3 { margin: 0; font: 600 1.35em var(--display); }
+.mk-centre h4 { margin: 0 0 0.2em; font-size: 0.95em; }
+.mk-head { display: flex; justify-content: space-between; width: 100%; font-weight: 650; opacity: 0.8; }
+.mk-dice { display: flex; gap: 0.6em; }
+.mk-die { width: 2.6em; height: 2.6em; }
+.mk-die rect { fill: #fbf8f1; stroke: #2b251e; stroke-width: 3; }
+.mk-die circle { fill: #2b251e; }
+:root[data-board="midnight"] .mk-die rect { fill: #000; stroke: #fff; }
+:root[data-board="midnight"] .mk-die circle { fill: #fff; }
+.mk-card {
+  margin: 0; padding: 0.5em 0.8em;
+  border: 1.5px solid currentColor; border-radius: 8px;
+  font-family: var(--display); font-size: 1.05em;
+}
+.mk-card span { display: block; font-family: var(--ui); font-size: 0.8em; font-weight: 650; opacity: 0.75; }
+.mk-story { font-size: 0.95em; }
+.mk-prompt { font-weight: 600; }
+.mk-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 0.45em; }
+.mk-actions button, .mk-step button {
+  font: inherit; font-weight: 650;
+  padding: 0.55em 1.05em;
+  border-radius: 10px;
+  border: 1.5px solid var(--mk-ink);
+  background: transparent; color: var(--mk-ink);
+  cursor: pointer;
+}
+.mk-actions button.primary { background: var(--mk-ink); color: var(--mk-cell); }
+:root[data-board="midnight"] .mk-actions button.primary { background: #000; color: var(--brass); border-color: var(--brass); }
+.mk-actions button:disabled { opacity: 0.4; cursor: default; }
+.mk-street { display: inline-block; padding: 0.1em 0.6em; border-radius: 6px; background: var(--tint); color: #fff; font-weight: 650; font-size: 0.85em; }
+.mk-street.t-tenne, .mk-street.t-vert, .mk-street.t-celeste { color: #1d1a16; }
+:root[data-board="midnight"] .mk-street { color: #000; }
+.mk-owner { display: flex; align-items: center; gap: 0.4em; justify-content: center; font-weight: 600; }
+.mk-owner .swatch { width: 0.9em; height: 0.9em; }
+.mk-rents { border-collapse: collapse; font-variant-numeric: tabular-nums; }
+.mk-rents td { padding: 0.05em 0.6em; }
+.mk-rents td:last-child { text-align: right; font-weight: 650; }
+.mk-rents tr.on { outline: 1.5px solid currentColor; }
+.mk-small { font-size: 0.9em; opacity: 0.85; }
+.mk-sides { display: grid; grid-template-columns: 1fr 1fr; gap: 0.6em; width: 100%; }
+.mk-sides > div { border: 1.5px solid currentColor; border-radius: 8px; padding: 0.4em; }
+.mk-sides .give { border-style: dashed; }
+.mk-step { display: flex; align-items: center; justify-content: center; gap: 0.5em; margin-top: 0.3em; font-weight: 650; font-variant-numeric: tabular-nums; }
+.mk-step button { padding: 0.2em 0.7em; }
+.mk-offer b { font-weight: 700; }

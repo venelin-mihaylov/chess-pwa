@@ -8,6 +8,7 @@ const GAMES = {
   connect4: () => import("./games/connect4.js"),
   airhockey: () => import("./games/airhockey.js"),
   moles: () => import("./games/moles.js"),
+  market: () => import("./games/market.js"),
 }
 const REALTIME = new Set(["airhockey", "moles"])
 

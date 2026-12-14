@@ -1,7 +1,8 @@
 # Table Games
 
-Two-player (hot-seat) games for one phone or tablet: chess, checkers, reversi, Connect Four, air hockey and Moles
-(turn-based artillery: teams of moles with rockets, grenades and more on nine destructible maps, some with their own weather). It's a PWA, so it
+Two-player (hot-seat) games for one phone or tablet: chess, checkers, reversi, Connect Four, air hockey, Moles
+(turn-based artillery: teams of moles with rockets, grenades and more on nine destructible maps, some with their own weather)
+and Market Town (an original trading game round a medieval town square). It's a PWA, so it
 works fully offline once installed. The start screen is a game picker; every game shares the same clocks, undo, snapshots,
 score, themes and face-to-face mode, and keeps its own saves and score.
 
@@ -22,11 +23,19 @@ Moles lives in `js/games/moles.js` (the game loop, turns, weapons, physics and t
 (particles and weather), `hud.js` (labels, aim, top panel), `weapons.js`, `rules.js` (numbers, names, lines) and
 `check.js` (cleaning data from the other phone). All its art is drawn in code.
 
+Market Town: roll two dice, walk the 28 spaces round the square and buy the trades you land on. A trade you turn down is
+offered to your rival at the same price. Landing on a rival's trade costs rent; owning a whole street doubles it and lets
+you build up to three upgrades. Pawn trades or sell upgrades to pay debts, haggle with crowns and trades, and mind the
+town crier's cards, the bridge toll, the sheriff and the stocks. After 20 rounds the merchant worth more wins, unless one
+goes broke first. The rules are pure (`js/games/market/rules.js`): a game is a seed plus the list of actions, replayed,
+so dice and cards come out the same after an undo, a reload or on the other phone. The board and its pictures are in
+`js/games/market/board.js`; street colours are Paul Tol's colour-blind-safe schemes. It has no clocks.
+
 Sounds are synthesized with Web Audio, so there are no audio files.
 
 ## Two phones
 
-Chess, checkers, reversi, Connect Four and Moles can also be played with one phone each (Menu, then "Play on two phones").
+Chess, checkers, reversi, Connect Four, Moles and Market Town can also be played with one phone each (Menu, then "Play on two phones").
 The phones talk directly over a WebRTC data channel (`js/netplay.js`), with no server and no internet: they only need
 the same Wi-Fi, or one phone's hotspot. To pair, one phone shows a QR code. The other phone scans it, in the app or with its
 own camera app, since the code is a link. That phone then shows a reply code, which the first phone scans back.
@@ -53,7 +62,7 @@ After that it starts from the home screen with no network.
 
 ## Layout
 
-- `js/main.js` picks the game from `?game=` (`chess`, `checkers`, `reversi`, `connect4`) or shows the picker (`js/hub.js`).
+- `js/main.js` picks the game from `?game=` (`chess`, `checkers`, `reversi`, `connect4`, `airhockey`, `moles`, `market`) or shows the picker (`js/hub.js`).
 - `js/shell.js` is the frame every game plays in; the contract a game module follows is described at its top.
 - `js/games/*.js` hold one game each; `js/grid-board.js` is the SVG board the non-chess games draw on.
 

@@ -3,7 +3,8 @@
 //
 // A game module default-exports a description:
 //   id, title, sides: [firstSide, secondSide], sideNames: {side: "White"}, aspect (board h / w),
-//   features: {flip, draws, hints, coords}, hintHelp, soundHelp, reasons: {reason: text},
+//   features: {flip, draws, hints, coords, clock (false: always untimed, no time choice)},
+//   hintHelp, soundHelp, reasons: {reason: text},
 //   create(boardEl, api, {orientation}) -> controller
 //   thumbnail(state) -> SVG markup for a saved position (state null = start position)
 //   describe(state) -> {plies, turn}
@@ -14,6 +15,9 @@
 //   sync(animated), abortInput(), orientation(), setOrientation(side, animated) -> Promise,
 //   info(side, el), applyTable?(faceToFace, topSide, animated), canWin?(side), copyText?(meta),
 //   prefsChanged?()
+// turn() is whoever has to act now (on two phones only that phone may commit), so a game can
+// hand the move to the other player mid-turn, e.g. to answer an offer. api.mySide is this
+// phone's side when two phones are linked, else null.
 import {play, unlockAudio, setSoundEnabled} from "./sounds.js"
 import {$, load, store, toast, confirmDialog, formatScore, closeOnBackdrop} from "./common.js"
 import {prefs, savePrefs, gamePrefs, applyTheme, setupThemePicker} from "./theme.js"
@@ -46,13 +50,15 @@ export function runGame(G) {
   const KEY = {current: `${G.id}.current`, match: `${G.id}.match`, saves: `${G.id}.saves`}
   const gp = gamePrefs(G.id)
   const [S0, S1] = G.sides
-  const features = Object.assign({flip: false, draws: false, hints: false, coords: false}, G.features)
+  const features = Object.assign({flip: false, draws: false, hints: false, coords: false, clock: true}, G.features)
+  // Games without clocks always start untimed and hide the time choice.
+  const pickTc = id => (features.clock ? tcById(id) : TIME_CONTROLS[0])
   const reasons = {...GENERIC_REASONS, ...G.reasons}
   const other = s => (s === S0 ? S1 : S0)
   const sideName = s => G.sideNames[s]
 
   const match = Object.assign({names: ["Player 1", "Player 2"], score: [0, 0]}, load(KEY.match, {}))
-  let game = newGameState(tcById(gp.lastTc), 0)
+  let game = newGameState(pickTc(gp.lastTc), 0)
   let paused = false
   let lastTick = performance.now()
   let lastSave = 0
@@ -120,6 +126,8 @@ export function runGame(G) {
     playerName: s => playerName(s),
     get hints() { return prefs.hints },
     get coords() { return prefs.coords },
+    /** On two phones, the side this phone plays; null when both players share one phone. */
+    get mySide() { return linked ? mySide() : null },
   }
 
   const ctl = G.create($("#board"), api, {orientation: G.sides.includes(gp.orientation) ? gp.orientation : S0})
@@ -544,6 +552,7 @@ export function runGame(G) {
   let newTc = gp.lastTc
   $("#label-p0").textContent = sideName(S0)
   $("#label-p1").textContent = sideName(S1)
+  for (const el of [$("#tc-title"), $("#tc-grid"), $("#new-hint")]) el.hidden = !features.clock
   $("#btn-swap").setAttribute("aria-label", "Swap sides")
   $("#btn-swap").title = "Swap sides"
 
@@ -572,7 +581,7 @@ export function runGame(G) {
       })
       grid.appendChild(b)
     }
-    const tc = tcById(newTc)
+    const tc = pickTc(newTc)
     $("#new-hint").textContent = tc.base
       ? `Each player gets ${tc.base / 60} min${tc.inc ? ` plus ${tc.inc} s per move` : ""}. Clocks start after ${sideName(S0)}'s first move.`
       : "No clocks. Play at your own pace."
@@ -600,7 +609,7 @@ export function runGame(G) {
     saveMatch()
     gp.lastTc = newTc
     savePrefs()
-    startGame(tcById(newTc), newFirst)
+    startGame(pickTc(newTc), newFirst)
   })
 
   function startGame(tc, first) {
@@ -873,7 +882,7 @@ export function runGame(G) {
       paused = clockStarted() && !game.result
     } catch (e) {
       ctl.reset()
-      game = newGameState(tcById(gp.lastTc), 0)
+      game = newGameState(pickTc(gp.lastTc), 0)
     }
   }
 

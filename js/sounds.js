@@ -258,6 +258,10 @@ const sounds = {
     noiseBurst(t, {type: "lowpass", from: 260, to: 70, q: 0.8, gain: 0.9, attack: 0.15, decay: 1.8})
     tone(t, {from: 55, to: 35, gain: 0.35, attack: 0.1, decay: 1.5})
   },
+  dice(t) {
+    for (let i = 0; i < 6; i++) knock(t + i * 0.055 + Math.random() * 0.02, {band: 2200 + Math.random() * 900, gain: 0.3 - i * 0.03, decay: 0.035, tone: 300, toneGain: 0.01})
+  },
+  coins(t) { chime(t, [1760, 2349, 2637], {gain: 0.06, decay: 0.3, step: 0.045}) },
   whistle(t) { tone(t, {from: 1500, to: 500, gain: 0.07, attack: 0.05, decay: 0.9, curve: "lin"}) },
   tick(t) { tone(t, {type: "square", from: 1000, gain: 0.05, decay: 0.04}) },
   turn(t) { chime(t, [523.3, 784], {gain: 0.08, decay: 0.4, step: 0.08}) },

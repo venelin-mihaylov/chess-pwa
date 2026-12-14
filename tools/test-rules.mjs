@@ -7,6 +7,7 @@ import * as H from "../js/games/airhockey.js"
 import * as K from "../js/games/moles/terrain.js"
 import {packDesc, unpackDesc, qrSvg} from "../js/netplay.js"
 import * as Chk from "../js/games/moles/check.js"
+import * as Mk from "../js/games/market/rules.js"
 
 let n = 0
 const test = (name, fn) => { fn(); n++; console.log("ok -", name) }
@@ -227,6 +228,71 @@ test("moles: data from the other phone is cleaned, and bad data is refused", () 
   assert.deepEqual(Chk.cleanSound(["voice", {pitch: 600, syl: 2, mood: "yay", extra: 1}]), ["voice", {pitch: 600, syl: 2, mood: "yay"}])
   assert.equal(Chk.cleanAim({x: 1, y: 1, info: {nx: 5}}).info, null)
   assert.equal(Chk.goodScore([1, -1]), false)
+})
+
+test("market: the same seed and actions always replay to the same game", () => {
+  const acts = [{t: "roll"}]
+  const a = Mk.replay(42, acts)
+  const b = Mk.replay(42, acts)
+  assert.deepEqual(a.dice, b.dice)
+  assert.deepEqual(a.pos, b.pos)
+  assert.throws(() => Mk.replay(42, [{t: "end"}]))
+  assert.throws(() => Mk.replay(42, [{t: "fly"}]))
+})
+
+test("market: a trade turned down is offered to the rival, and rent doubles on a full street", () => {
+  const s = Mk.newState(1)
+  s.pending = {kind: "buy", s: 1}
+  s.phase = "act"
+  Mk.apply(s, {t: "pass"})
+  assert.equal(Mk.actor(s), "y")
+  Mk.apply(s, {t: "buy"})
+  assert.equal(s.owner[1], "y")
+  assert.equal(s.cash.y, Mk.START_CASH - 12)
+  assert.equal(Mk.rentFor(s, 1, 7), Mk.rentAt(12, 0))
+  s.owner[3] = s.owner[4] = "y"
+  assert.equal(Mk.rentFor(s, 1, 7), Mk.rentAt(12, 0) * 2)
+  s.pawned[1] = true
+  assert.equal(Mk.rentFor(s, 1, 7), 0)
+})
+
+test("market: building needs the whole street; trades move crowns and trades", () => {
+  const s = Mk.newState(2)
+  s.owner[1] = s.owner[3] = "r"
+  assert.match(Mk.check(s, {t: "build", s: 1}), /whole street/)
+  s.owner[4] = "y"
+  const offer = {t: "offer", give: {cash: 30, spaces: []}, get: {cash: 0, spaces: [4]}}
+  assert.equal(Mk.check(s, offer), null)
+  Mk.apply(s, offer)
+  assert.equal(Mk.actor(s), "y")
+  Mk.apply(s, {t: "accept"})
+  assert.equal(s.owner[4], "r")
+  assert.equal(s.cash.r, Mk.START_CASH - 30)
+  assert.equal(s.cash.y, Mk.START_CASH + 30)
+  assert.equal(Mk.check(s, {t: "build", s: 1}), null)
+  Mk.apply(s, {t: "build", s: 1})
+  assert.equal(s.level[1], 1)
+  // A built-up street can't be traded or pawned.
+  assert.ok(Mk.check(s, {t: "offer", give: {cash: 0, spaces: [3]}, get: {cash: 5, spaces: []}}))
+  assert.ok(Mk.check(s, {t: "pawn", s: 3}))
+})
+
+test("market: the stocks cost a turn, debts must be paid, and the game ends after the last round", () => {
+  const s = Mk.newState(3)
+  s.phase = "act"
+  s.stocks.y = true
+  Mk.apply(s, {t: "end"})
+  assert.equal(s.turn, "r")
+  assert.equal(s.stocks.y, false)
+  s.cash.r = -5
+  assert.ok(Mk.check(s, {t: "roll"}))
+  assert.equal(Mk.check(s, {t: "concede"}), null)
+  s.cash.r = 50
+  s.turns = Mk.ROUNDS * 2 - 1
+  s.phase = "act"
+  Mk.apply(s, {t: "end"})
+  assert.equal(s.over.reason, "rounds")
+  assert.equal(s.over.winner, Mk.worth(s, "r") > Mk.worth(s, "y") ? "r" : "y")
 })
 
 console.log(`${n} tests passed`)
