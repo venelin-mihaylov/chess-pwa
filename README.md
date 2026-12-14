@@ -29,8 +29,12 @@ offered to your rival at the same price. Landing on a rival's trade costs rent; 
 you build up to three upgrades. Pawn trades or sell upgrades to pay debts, haggle with crowns and trades, and mind the
 town crier's cards, the bridge toll, the sheriff and the stocks. After 20 rounds the merchant worth more wins, unless one
 goes broke first. The rules are pure (`js/games/market/rules.js`): a game is a seed plus the list of actions, replayed,
-so dice and cards come out the same after an undo, a reload or on the other phone. The board and its pictures are in
-`js/games/market/board.js`; street colours are ColorBrewer Set 1. It has no clocks.
+so dice and cards come out the same after an undo, a reload or on the other phone. The board is drawn in
+`js/games/market/board.js`. Every space has its own SVG picture (`js/games/market/scenes.js`), in a day version for
+the light theme and a night version for the dark ones, coloured from Kerrie Lake's Resurrect 64 palette; the shops of a
+street share their building style and awnings in the street colour (the first six of ColorBrewer Set 1). The middle of
+the board shows the space in play as a large, moving picture. The players are white and black. It has no clocks.
+`tools/market-scenes.html` shows all the pictures side by side (served by `tools/serve.py`, not part of the app).
 
 Sounds are synthesized with Web Audio, so there are no audio files.
 

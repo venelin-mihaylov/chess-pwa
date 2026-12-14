@@ -1039,16 +1039,16 @@ svg.moles .mo-eye { fill: var(--mo-eye); }
 
 /* ---------- Market Town ---------- */
 .tc-grid[hidden] { display: none; }
-/* Street colours: ColorBrewer Set 1 (Cynthia Brewer), without its red and yellow, which mark the players. */
+/* Street colours: the first six of ColorBrewer Set 1 (Cynthia Brewer). The players are white and black. */
 :root {
   --mk-ink: #221d17; --mk-glyph: #2b251e; --mk-cell: var(--sq-light);
-  --mk-square: color-mix(in srgb, var(--sq-light) 80%, var(--sq-dark)); --mk-r: var(--c4-r); --mk-y: var(--c4-y);
-  --mk-line: var(--sq-dark); --mk-house: #fff; --mk-house-edge: #1d1a16; --mk-pawn: rgba(30, 22, 14, 0.42);
-  --mk-tenne: #ff7f00; --mk-vert: #4daf4a; --mk-celeste: #377eb8; --mk-purpure: #984ea3; --mk-murrey: #a65628; --mk-azure: #f781bf;
+  --mk-square: color-mix(in srgb, var(--sq-light) 80%, var(--sq-dark));
+  --mk-line: var(--sq-dark); --mk-house: #fff; --mk-house-edge: #1d1a16; --mk-pawn: rgba(30, 22, 14, 0.55);
+  --mk-yellow: #ffff33; --mk-orange: #ff7f00; --mk-red: #e41a1c; --mk-green: #4daf4a; --mk-blue: #377eb8; --mk-purple: #984ea3;
 }
 :root[data-board="midnight"], .bd-midnight {
-  --mk-ink: #fff; --mk-glyph: #e8e8e8; --mk-cell: #000; --mk-square: #000; --mk-r: #ff3b5c; --mk-y: #fff04d;
-  --mk-line: #3d3d3d; --mk-house: #000; --mk-house-edge: #fff; --mk-pawn: rgba(255, 255, 255, 0.22);
+  --mk-ink: #fff; --mk-glyph: #e8e8e8; --mk-cell: #000; --mk-square: #000;
+  --mk-line: #3d3d3d; --mk-house: #000; --mk-house-edge: #fff; --mk-pawn: rgba(0, 0, 0, 0.62);
 }
 .app[data-game="market"] .board-frame { border-radius: 12px; }
 .mk-host { position: relative; }
@@ -1059,28 +1059,32 @@ svg.moles .mo-eye { fill: var(--mo-eye); }
 .mk-board .mk-glyph { fill: var(--mk-cell); stroke: var(--mk-glyph); stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; }
 .mk-board .mk-price { font: 700 25px var(--ui); fill: var(--mk-ink); text-anchor: middle; font-variant-numeric: tabular-nums; }
 .mk-board .mk-corner { font: 600 23px var(--display); fill: var(--mk-ink); text-anchor: middle; }
-.mk-board .mk-own.r { fill: var(--mk-r); }
-.mk-board .mk-own.y { fill: var(--mk-y); }
 .mk-board .mk-pawned { fill: var(--mk-pawn); }
 .mk-board .mk-house { fill: var(--mk-house); stroke: var(--mk-house-edge); stroke-width: 3; stroke-linejoin: round; }
+/* The game board's pictures (js/games/market/scenes.js). */
+.mk-board .mk-pic { pointer-events: none; }
+.mk-board .mk-frame { fill: none; stroke: var(--mk-line); stroke-width: 3; }
+.mk-board .mk-band { stroke: rgba(0, 0, 0, 0.35); stroke-width: 1.5; }
+.mk-board .mk-plaque { fill: rgba(16, 12, 10, 0.72); }
+.mk-board .mk-ownring { stroke: rgba(255, 255, 255, 0.75); stroke-width: 2.5; }
+.mk-board .mk-plaque-t { font: 700 22px var(--ui); fill: #fff; text-anchor: middle; font-variant-numeric: tabular-nums; }
 .mk-board .mk-pick { fill: none; stroke: var(--brass); stroke-width: 7; pointer-events: none; }
 .mk-board .mk-pick.give { stroke: var(--mk-ink); stroke-dasharray: 14 9; }
 .mk-board .mk-marks, .mk-board .mk-owners, .mk-board .mk-token { pointer-events: none; }
 .mk-board .mk-token.to-move { filter: drop-shadow(0 0 5px var(--brass)); }
 .mk-board .pc .disc { stroke-width: calc(var(--disc-edge-w) * 1.6); }
-.t-tenne { fill: var(--mk-tenne); --tint: var(--mk-tenne); }
-.t-vert { fill: var(--mk-vert); --tint: var(--mk-vert); }
-.t-celeste { fill: var(--mk-celeste); --tint: var(--mk-celeste); }
-.t-purpure { fill: var(--mk-purpure); --tint: var(--mk-purpure); }
-.t-murrey { fill: var(--mk-murrey); --tint: var(--mk-murrey); }
-.t-azure { fill: var(--mk-azure); --tint: var(--mk-azure); }
+.t-yellow { fill: var(--mk-yellow); --tint: var(--mk-yellow); }
+.t-orange { fill: var(--mk-orange); --tint: var(--mk-orange); }
+.t-red { fill: var(--mk-red); --tint: var(--mk-red); }
+.t-green { fill: var(--mk-green); --tint: var(--mk-green); }
+.t-blue { fill: var(--mk-blue); --tint: var(--mk-blue); }
+.t-purple { fill: var(--mk-purple); --tint: var(--mk-purple); }
 
 .mk-centre {
   position: absolute;
   box-sizing: border-box;
-  display: flex; flex-direction: column; justify-content: center; align-items: center;
-  gap: 0.45em;
-  padding: 3% 4%;
+  display: flex; flex-direction: column; justify-content: flex-start; align-items: center;
+  padding: 3%;
   overflow-y: auto;
   text-align: center;
   color: var(--mk-ink);
@@ -1089,6 +1093,17 @@ svg.moles .mo-eye { fill: var(--mo-eye); }
   transition: transform 0.4s ease;
 }
 .mk-centre.flip { transform: rotate(180deg); }
+/* The panel: a card over the sky of the picture, leaving the street in view. */
+.mk-ui {
+  box-sizing: border-box; width: 100%;
+  display: flex; flex-direction: column; align-items: center; gap: 0.45em;
+  padding: 0.6em 0.8em 0.75em;
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--mk-cell) 90%, transparent);
+  box-shadow: 0 4px 18px rgba(0, 0, 0, 0.35);
+  -webkit-backdrop-filter: blur(4px); backdrop-filter: blur(4px);
+}
+:root[data-board="midnight"] .mk-ui { background: rgba(0, 0, 0, 0.84); box-shadow: inset 0 0 0 1px #3a3a3a; }
 .mk-centre p { margin: 0; }
 .mk-centre h3 { margin: 0; font: 600 1.35em var(--display); }
 .mk-centre h4 { margin: 0 0 0.2em; font-size: 0.95em; }
@@ -1129,7 +1144,7 @@ svg.moles .mo-eye { fill: var(--mo-eye); }
 :root[data-board="midnight"] .mk-actions button.primary { background: #000; color: var(--brass); border-color: var(--brass); }
 .mk-actions button:disabled { opacity: 0.4; cursor: default; }
 .mk-street { display: inline-block; padding: 0.1em 0.6em; border-radius: 6px; background: var(--tint); color: #fff; font-weight: 650; font-size: 0.85em; }
-.mk-street.t-tenne, .mk-street.t-vert, .mk-street.t-azure { color: #1d1a16; }
+.mk-street.t-yellow, .mk-street.t-orange, .mk-street.t-green { color: #1d1a16; }
 .mk-owner { display: flex; align-items: center; gap: 0.4em; justify-content: center; font-weight: 600; }
 .mk-owner .swatch { width: 0.9em; height: 0.9em; }
 .mk-rents { border-collapse: collapse; font-variant-numeric: tabular-nums; }
@@ -1143,3 +1158,45 @@ svg.moles .mo-eye { fill: var(--mo-eye); }
 .mk-step { display: flex; align-items: center; justify-content: center; gap: 0.5em; margin-top: 0.3em; font-weight: 650; font-variant-numeric: tabular-nums; }
 .mk-step button { padding: 0.2em 0.7em; }
 .mk-offer b { font-weight: 700; }
+
+/* Market Town players: white and black discs, whatever their side's id. */
+.app[data-game="market"] .swatch.r { background: var(--swatch-w, #f4efe3); border-color: var(--muted); }
+.app[data-game="market"] .swatch.y { background: #1d1f1e; border-color: var(--muted); }
+:root[data-board="midnight"] .app[data-game="market"] .swatch.y { border-color: var(--pc-b); }
+
+/* The big picture in the middle of the board, and the moving parts of the pictures. */
+.mk-view { position: absolute; overflow: hidden; border-radius: 6px; transition: transform 0.4s ease; }
+.mk-view svg { display: block; width: 100%; height: 100%; }
+.mk-view .mk-caption {
+  position: absolute; left: 4%; bottom: 4%; display: flex; gap: 0.4em; align-items: center;
+  padding: 0.25em 0.7em; border-radius: 99px; background: rgba(16, 12, 10, 0.7); color: #fff;
+  font: 600 clamp(11px, calc(var(--bw, 400px) * 0.032), 16px) var(--display);
+}
+.mk-view .mk-caption i { width: 0.8em; height: 0.8em; border-radius: 50%; background: var(--tint); border: 1px solid rgba(255, 255, 255, 0.6); }
+.mk-view.flip { transform: rotate(180deg); }
+.live .a-smoke { transform-box: fill-box; transform-origin: center; animation: mk-smoke 3.2s linear infinite; }
+.live .a-sign { transform-box: fill-box; transform-origin: 50% 0; animation: mk-swing 2.8s ease-in-out infinite alternate; }
+.live .a-spin { transform-box: fill-box; transform-origin: center; animation: mk-spin 9s linear infinite; }
+.live .a-spin.slow { animation-duration: 14s; }
+.live .a-wave { transform-box: fill-box; transform-origin: 0 0; animation: mk-wave 1.4s ease-in-out infinite alternate; }
+.live .a-sway { transform-box: fill-box; transform-origin: 50% 0; animation: mk-sway 3s ease-in-out infinite alternate; }
+.live .a-flicker { animation: mk-flicker 2.3s steps(1) infinite; }
+.live .a-cloud { animation: mk-drift 46s linear infinite; }
+.live .a-twinkle { animation: mk-twinkle 2.6s ease-in-out infinite; }
+.live .a-water { stroke-dasharray: 6 5; animation: mk-flow 2.4s linear infinite; }
+.live .a-bell { transform-box: fill-box; transform-origin: 20% 100%; animation: mk-swing 0.5s ease-in-out infinite alternate; }
+.live .a-bob { animation: mk-bob 1.1s ease-in-out infinite alternate; }
+.live .a-bird { transform-box: fill-box; transform-origin: center; animation: mk-flap 0.6s ease-in-out infinite alternate, mk-fly 16s linear infinite; }
+@keyframes mk-smoke { 0% { transform: translate(0, 0) scale(0.5); opacity: 0; } 15% { opacity: 0.85; } 100% { transform: translate(5px, -22px) scale(1.9); opacity: 0; } }
+@keyframes mk-swing { from { transform: rotate(-5deg); } to { transform: rotate(5deg); } }
+@keyframes mk-spin { to { transform: rotate(360deg); } }
+@keyframes mk-wave { from { transform: skewY(-5deg) scaleX(0.92); } to { transform: skewY(5deg) scaleX(1); } }
+@keyframes mk-sway { from { transform: rotate(-1.5deg); } to { transform: rotate(1.5deg); } }
+@keyframes mk-flicker { 0%, 100% { opacity: 1; } 37% { opacity: 0.86; } 52% { opacity: 1; } 71% { opacity: 0.9; } }
+@keyframes mk-drift { from { transform: translateX(-40px); } to { transform: translateX(120px); } }
+@keyframes mk-twinkle { 0%, 100% { opacity: 1; } 50% { opacity: 0.25; } }
+@keyframes mk-flow { to { stroke-dashoffset: -22; } }
+@keyframes mk-bob { from { transform: translateY(0); } to { transform: translateY(-1.2px); } }
+@keyframes mk-flap { from { transform: scaleY(1); } to { transform: scaleY(-0.6); } }
+@keyframes mk-fly { from { translate: -30px 0; } to { translate: 130px -10px; } }
+@media (prefers-reduced-motion: reduce) { .live * { animation: none !important; } }

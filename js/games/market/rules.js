@@ -15,12 +15,12 @@ export const other = s => (s === "r" ? "y" : "r")
 
 /** Streets: a full set doubles the rent and lets you build. build: cost of one upgrade. */
 export const GROUPS = {
-  bakers: {name: "Bakers' Lane", tint: "tenne", build: 8},
-  tanners: {name: "Tanners' Row", tint: "vert", build: 8},
-  smiths: {name: "Smiths' Yard", tint: "celeste", build: 12},
-  weavers: {name: "Weavers' Walk", tint: "purpure", build: 12},
-  brewers: {name: "Brewers' Street", tint: "murrey", build: 16},
-  guild: {name: "Guild Square", tint: "azure", build: 16},
+  bakers: {name: "Bakers' Lane", tint: "yellow", build: 8},
+  tanners: {name: "Tanners' Row", tint: "orange", build: 8},
+  smiths: {name: "Smiths' Yard", tint: "red", build: 12},
+  weavers: {name: "Weavers' Walk", tint: "purple", build: 12},
+  brewers: {name: "Brewers' Street", tint: "green", build: 16},
+  guild: {name: "Guild Square", tint: "blue", build: 16},
 }
 
 const trade = (name, group, price) => ({kind: "trade", name, group, price})

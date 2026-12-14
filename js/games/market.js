@@ -4,7 +4,18 @@
 // The rules live in market/rules.js (pure); this file draws the board and takes the input.
 import {svgEl, animate} from "../grid-board.js"
 import * as R from "./market/rules.js"
-import {SIZE, INNER, boardMarkup, ownershipMarkup, tokenAt, tokenMarkup, cell, glyph} from "./market/board.js"
+import {SIZE, INNER, boardMarkup, ownershipMarkup, tokenAt, tokenMarkup, cell} from "./market/board.js"
+import {scene, tintStyle, paletteCss, sceneDefs} from "./market/scenes.js"
+
+// The pictures' palette and shared gradients, added to the page once.
+function addSceneStyles() {
+  if (document.getElementById("mk-scene-css")) return
+  const st = document.createElement("style")
+  st.id = "mk-scene-css"
+  st.textContent = paletteCss()
+  document.head.append(st)
+  document.body.insertAdjacentHTML("afterbegin", sceneDefs())
+}
 
 const {SPACES, GROUPS, other} = R
 const esc = t => String(t).replace(/[&<>"]/g, c => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;"})[c])
@@ -114,10 +125,11 @@ function create(el, api) {
   let anim = 0            // bumps to cancel a running animation
   let moving = false
 
+  addSceneStyles()
   el.textContent = ""
   el.classList.add("mk-host")
   const svg = svgEl("svg", {viewBox: `0 0 ${SIZE} ${SIZE}`, class: "grid-board mk-board", role: "img", "aria-label": "Market town board"}, el)
-  svg.innerHTML = boardMarkup()
+  svg.innerHTML = boardMarkup({pictures: true})
   const own = svgEl("g", {class: "mk-owners"}, svg)
   const marks = svgEl("g", {class: "mk-marks"}, svg)
   const tokens = {}
@@ -125,11 +137,27 @@ function create(el, api) {
     tokens[side] = svgEl("g", {class: "mk-token"}, svg)
     tokens[side].innerHTML = tokenMarkup(side)
   }
+  // The middle of the board: a big moving picture of the place in play, with the panel over it.
+  const view = document.createElement("div")
+  view.className = "mk-view"
+  view.setAttribute("aria-hidden", "true")
   const centre = document.createElement("div")
   centre.className = "mk-centre"
-  el.appendChild(centre)
+  el.append(view, centre)
   const inset = v => `${(v / SIZE) * 100}%`
-  Object.assign(centre.style, {left: inset(INNER.x), top: inset(INNER.y), width: inset(INNER.w), height: inset(INNER.h)})
+  for (const box of [view, centre]) Object.assign(box.style, {left: inset(INNER.x), top: inset(INNER.y), width: inset(INNER.w), height: inset(INNER.h)})
+  let viewAt = -1
+  function drawView() {
+    // The space being looked at, else where the player who acts now stands.
+    const at = picked != null ? picked : s.pos[me()]
+    if (at !== viewAt) {
+      viewAt = at
+      const sp = SPACES[at]
+      view.innerHTML = `<svg viewBox="0 0 100 100" preserveAspectRatio="xMidYMid slice" class="mk-scene live" style="${tintStyle(at)}">${scene(at)}</svg>` +
+        `<div class="mk-caption" style="${tintStyle(at)}">${sp.group ? "<i></i>" : ""}${esc(sp.name)}</div>`
+    }
+    view.classList.toggle("flip", centre.classList.contains("flip"))
+  }
 
   svg.addEventListener("pointerdown", e => {
     if (e.button > 0) return
@@ -444,7 +472,9 @@ function create(el, api) {
         (prompt && !busy ? `<p class="mk-prompt">${prompt}</p>` : "") +
         (btns ? `<div class="mk-actions">${btns}</div>` : "")
     }
-    centre.innerHTML = body
+    centre.innerHTML = `<div class="mk-ui">${body}</div>`
+    // While a token walks, the big picture waits for it to arrive.
+    if (!busy) drawView()
   }
 
   let refreshQueued = false
@@ -510,7 +540,7 @@ function create(el, api) {
     info(side, box) {
       box.textContent = ""
       const n = SPACES.filter((_, i) => s.owner[i] === side).length
-      box.insertAdjacentHTML("beforeend", `<svg class="mini-disc" viewBox="-50 -50 100 100" aria-hidden="true">${tokenMarkup(side).replace("scale(0.52)", "scale(1)")}</svg>` +
+      box.insertAdjacentHTML("beforeend", `<svg class="mini-disc" viewBox="-50 -50 100 100" aria-hidden="true">${tokenMarkup(side, 1)}</svg>` +
         `<span class="count">${s.cash[side]} crowns</span><span class="adv">${n} trade${n === 1 ? "" : "s"}, worth ${R.worth(s, side)}</span>`)
       refreshSoon()
     },
@@ -533,7 +563,7 @@ export default {
   title: "Market Town",
   blurb: "Buy trades, charge rent, outdeal your rival.",
   sides: ["r", "y"],
-  sideNames: {r: "Red", y: "Yellow"},
+  sideNames: {r: "White", y: "Black"},
   aspect: 1,
   features: {clock: false},
   soundHelp: "Dice, footsteps round the square and coins changing hands.",
