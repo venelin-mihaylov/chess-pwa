@@ -76,6 +76,30 @@ const DAY = {
     sky: ["#4a3160", "#c05f58", "#f6ae68"], far: ["#7a4b5c", "#5e3a4b", "#44293a"], sun: "#ffd9a0",
     rim: "#ff8040", ambient: "embers",
   },
+  fort: {
+    top: "#57a83a", topLight: "#86d25a", topDark: "#3a7f2a",
+    brick: "#b5ab9b", brickDark: "#968b7a", mortar: "#665d52",
+    sky: ["#4f9be0", "#a5d2f6", "#fbefd9"], far: ["#a9c4d4", "#8fb89a", "#6ea27a"], sun: "#fff3c4",
+  },
+  wreck: {
+    soil: "#efd29a", soilDark: "#dcb878", deep: "#b08a52", pebble: "#fae6be",
+    top: "#f8e3b2", topLight: "#fff6dc", topDark: "#e6c98e", topDepth: 8, outline: "#5f4424",
+    rock: "#9b8f84", rockDark: "#7a6f66", crack: "#51483f",
+    wood: "#7c5434", woodDark: "#4e321d",
+    leaf: "#3f9d4a", leafLight: "#74cc62", leafDark: "#256b33",
+    grass: "#a9b060", grassDark: "#868c45",
+    sky: ["#2b96e6", "#85d0f7", "#effcff"], far: ["#a7d8d0", "#86c7b8", "#63b39f"], sun: "#fffbe0",
+    water: ["#36cfd0", "#0d7896"], waterLine: "#f0ffff",
+    rim: "#bfe0d0",
+  },
+  moon: {
+    soil: "#a7a6a1", soilDark: "#8e8d88", deep: "#5d5c58", pebble: "#c6c5c0",
+    top: "#d9d8d3", topLight: "#f4f3ee", topDark: "#b6b5b0", topDepth: 6, outline: "#202024",
+    rock: "#77767b", rockDark: "#5c5b60", crack: "#38373c",
+    brick: "#e4e7ec", brickDark: "#b3b8c2", mortar: "#7b818d",
+    sky: ["#4b63b0", "#93a9e2", "#dfe6f7"], far: ["#8d93a8", "#7a8094", "#686d80"], sun: null,
+    rim: "#cfd4de", nightFarRim: "#3a3f4c", ambient: "stars",
+  },
 }
 
 // Things that keep their glow at night.
@@ -86,6 +110,8 @@ const NIGHT_EXTRA = {
   volcano: {vein: "#ff7a2a"},
   frost: {top: "#8ea3bd", topLight: "#c4d6ee", topDark: "#5a6c84", rockTop: "#7f93ad"},
   dunes: {top: "#6e6048", topLight: "#a89270", topDark: "#4c4232"},
+  wreck: {top: "#6e6450", topLight: "#a5977a", topDark: "#4e4636"},
+  moon: {top: "#5c5c60", topLight: "#8a8a90", topDark: "#45454a", brick: "#5d626c", brickDark: "#40444c", mortar: "#22252b"},
 }
 
 const COLOR_KEYS = Object.keys(BASE).filter(k => typeof BASE[k] === "string" && BASE[k].startsWith("#"))
@@ -93,7 +119,7 @@ const COLOR_KEYS = Object.keys(BASE).filter(k => typeof BASE[k] === "string" && 
 /** Palette for a map: compiled to RGB arrays. */
 export function palette(mapId, night) {
   const day = {...BASE, ...DAY[mapId]}
-  const P = {night, map: mapId, topDepth: day.topDepth, ambient: day.ambient, sky: day.sky, far: day.far, sun: day.sun, water: day.water, nightFar: day.nightFar}
+  const P = {night, map: mapId, topDepth: day.topDepth, ambient: day.ambient, sky: day.sky, far: day.far, sun: day.sun, water: day.water, nightFar: day.nightFar, space: mapId === "moon", panel: mapId === "moon"}
   for (const k of COLOR_KEYS) {
     if (day[k] == null) { P[k] = null; continue }
     let c = hex(day[k])
@@ -194,6 +220,14 @@ function shade(m, x, y, depth, P, tx) {
       return mix(P.cap, P.capDark, Math.min(0.7, depth / 40))
     }
     case M.BRICK: {
+      if (P.panel) {
+        // Metal plates with rivets.
+        const px = x % 28
+        const py = y % 18
+        if (px === 0 || py === 0) return P.mortar
+        if ((px === 3 || px === 24) && (py === 3 || py === 14)) return P.brickDark
+        return mix(P.brick, P.brickDark, (py / 18) * 0.55 + t * 0.12)
+      }
       const row = Math.floor(y / 12)
       const off = row % 2 ? 13 : 0
       if (y % 12 === 0 || (x + off) % 26 === 0) return P.mortar
@@ -311,6 +345,7 @@ function profile(w, seed, base, amp, kind) {
 export function paintBackground(ctx, w, P, seed) {
   const r = rng(seed ^ 0x51ed)
   const night = P.night
+  if (P.space) return spaceBackground(ctx, w, P, seed, r)
   if (night) {
     ctx.fillStyle = "#000"
     ctx.fillRect(0, 0, w, H)
@@ -378,9 +413,11 @@ export function paintBackground(ctx, w, P, seed) {
     grotto: ["soft", "soft", "soft"],
     isles: ["cloud", "cloud", "cloud"],
     volcano: ["jagged", "soft", "soft"],
+    fort: ["jagged", "soft", "soft"],
+    wreck: ["soft", "soft", "soft"],
   }[P.map]
-  const bases = P.map === "isles" ? [H * 0.86, H * 0.9, H * 0.95] : [H * 0.5, H * 0.58, H * 0.66]
-  const amps = P.map === "isles" ? [60, 50, 40] : [H * 0.28, H * 0.16, H * 0.1]
+  const bases = P.map === "isles" ? [H * 0.86, H * 0.9, H * 0.95] : P.map === "wreck" ? [H * 0.7, H * 0.74, H * 0.78] : [H * 0.5, H * 0.58, H * 0.66]
+  const amps = P.map === "isles" ? [60, 50, 40] : P.map === "wreck" ? [70, 40, 22] : [H * 0.28, H * 0.16, H * 0.1]
   for (let i = 0; i < 3; i++) {
     const pts = profile(w, seed + i * 31, bases[i], amps[i], kinds[i])
     if (night) {
@@ -398,7 +435,141 @@ export function paintBackground(ctx, w, P, seed) {
     }
   }
   if (P.map === "volcano") smokePlume(ctx, w, r, night)
+  if (P.map === "fort") farCastles(ctx, w, r, night ? css(P.nightFar[0]) : P.far[0], night ? css(P.nightFarRim, 0.5) : null)
   if (cave) caveBackdrop(ctx, w, r, night)
+}
+
+/** Distant castle silhouettes on the far ridge. */
+function farCastles(ctx, w, r, fill, rim) {
+  for (let k = 0; k < 2; k++) {
+    const x = w * (0.2 + k * 0.5 + r() * 0.2)
+    const y = H * 0.36 + r() * 30
+    ctx.beginPath()
+    const tw = 9
+    const parts = [[-34, 30], [-20, 46], [-6, 26], [8, 36], [22, 24]]
+    ctx.moveTo(x - 40, y + 60)
+    for (const [dx, hgt] of parts) {
+      ctx.lineTo(x + dx, y + 60 - hgt)
+      for (let c = 0; c < 2; c++) {
+        ctx.lineTo(x + dx + c * tw / 2, y + 60 - hgt - 4)
+        ctx.lineTo(x + dx + c * tw / 2 + tw / 4, y + 60 - hgt - 4)
+        ctx.lineTo(x + dx + c * tw / 2 + tw / 4, y + 60 - hgt)
+      }
+      ctx.lineTo(x + dx + tw + 5, y + 60 - hgt)
+    }
+    ctx.lineTo(x + 40, y + 60)
+    ctx.closePath()
+    ctx.fillStyle = fill
+    ctx.fill()
+    if (rim) {
+      ctx.strokeStyle = rim
+      ctx.lineWidth = 1.5
+      ctx.stroke()
+    }
+  }
+}
+
+/** The moon: a black starry sky at night, a pale daytime sky in light mode, the Earth, grey ridges. */
+function spaceBackground(ctx, w, P, seed, r) {
+  if (P.night) {
+    ctx.fillStyle = "#000"
+    ctx.fillRect(0, 0, w, H)
+    for (let i = 0; i < w / 3; i++) {
+      const s = r() < 0.06 ? 2.2 : 0.6 + r() * 1.1
+      ctx.globalAlpha = 0.3 + r() * 0.7
+      ctx.fillStyle = r() < 0.12 ? "#ffe2c0" : r() < 0.2 ? "#c8dcff" : "#ffffff"
+      ctx.fillRect(r() * w, r() * H * 0.8, s, s)
+    }
+    ctx.globalAlpha = 1
+  } else {
+    const g = ctx.createLinearGradient(0, 0, 0, H)
+    g.addColorStop(0, "#4b63b0")
+    g.addColorStop(0.55, "#93a9e2")
+    g.addColorStop(1, "#dfe6f7")
+    ctx.fillStyle = g
+    ctx.fillRect(0, 0, w, H)
+    const sx = w * (0.62 + r() * 0.25)
+    const halo = ctx.createRadialGradient(sx, 90, 20, sx, 90, 240)
+    halo.addColorStop(0, "rgba(255,255,245,0.6)")
+    halo.addColorStop(1, "rgba(255,255,245,0)")
+    ctx.fillStyle = halo
+    ctx.fillRect(sx - 240, 0, 480, 330)
+    ctx.beginPath()
+    ctx.arc(sx, 90, 34, 0, Math.PI * 2)
+    ctx.fillStyle = "#fffdf0"
+    ctx.fill()
+  }
+  // The Earth, half lit.
+  const ex = w * (0.12 + r() * 0.76)
+  const ey = 100 + r() * 40
+  const er = 40
+  const halo = ctx.createRadialGradient(ex, ey, er, ex, ey, er * 2.4)
+  halo.addColorStop(0, "rgba(120,180,255,0.25)")
+  halo.addColorStop(1, "rgba(120,180,255,0)")
+  ctx.fillStyle = halo
+  ctx.fillRect(ex - er * 3, ey - er * 3, er * 6, er * 6)
+  ctx.save()
+  ctx.beginPath()
+  ctx.arc(ex, ey, er, 0, Math.PI * 2)
+  ctx.clip()
+  const sea = ctx.createLinearGradient(ex - er, ey - er, ex + er, ey + er)
+  sea.addColorStop(0, "#5fb4ff")
+  sea.addColorStop(1, "#1d4fa8")
+  ctx.fillStyle = sea
+  ctx.fillRect(ex - er, ey - er, er * 2, er * 2)
+  const rr = rng(seed ^ 0xea7)
+  ctx.fillStyle = "#4f9a55"
+  for (let i = 0; i < 5; i++) {
+    ctx.beginPath()
+    ctx.ellipse(ex + (rr() - 0.5) * er * 1.4, ey + (rr() - 0.5) * er * 1.4, 6 + rr() * 12, 4 + rr() * 9, rr() * 3, 0, Math.PI * 2)
+    ctx.fill()
+  }
+  ctx.strokeStyle = "rgba(255,255,255,0.85)"
+  ctx.lineWidth = 3
+  ctx.lineCap = "round"
+  for (let i = 0; i < 6; i++) {
+    const y = ey - er + rr() * er * 2
+    ctx.beginPath()
+    ctx.moveTo(ex - er + rr() * er, y)
+    ctx.quadraticCurveTo(ex, y + (rr() - 0.5) * 10, ex + rr() * er, y + (rr() - 0.5) * 6)
+    ctx.stroke()
+  }
+  const shadow = ctx.createLinearGradient(ex - er, 0, ex + er, 0)
+  shadow.addColorStop(0, "rgba(0,0,0,0)")
+  shadow.addColorStop(0.55, "rgba(0,0,0,0.1)")
+  shadow.addColorStop(1, "rgba(0,0,0,0.85)")
+  ctx.fillStyle = shadow
+  ctx.fillRect(ex - er, ey - er, er * 2, er * 2)
+  ctx.restore()
+  if (!P.night) {
+    // By day the Earth is pale, like the moon in our daytime sky.
+    ctx.fillStyle = "rgba(200,215,245,0.45)"
+    ctx.beginPath()
+    ctx.arc(ex, ey, er + 1, 0, Math.PI * 2)
+    ctx.fill()
+  } else {
+    // Dim it a little at night.
+    ctx.fillStyle = "rgba(0,0,0,0.35)"
+    ctx.beginPath()
+    ctx.arc(ex, ey, er + 1, 0, Math.PI * 2)
+    ctx.fill()
+  }
+  // Grey ridges, lit along the top.
+  const bases = [H * 0.52, H * 0.6, H * 0.68]
+  const amps = [H * 0.22, H * 0.14, H * 0.08]
+  for (let i = 0; i < 3; i++) {
+    const pts = profile(w, seed + i * 31, bases[i], amps[i], i === 0 ? "jagged" : "soft")
+    silhouette(ctx, w, pts, P.night ? P.nightFar[i] : P.far[i])
+    strokeTop(ctx, pts, P.night ? css(P.nightFarRim, 0.6 - i * 0.12) : `rgba(235,238,245,${0.55 - i * 0.12})`, 2)
+    if (!P.night) {
+      const g = ctx.createLinearGradient(0, bases[i] - amps[i], 0, H)
+      g.addColorStop(0, "rgba(255,255,255,0)")
+      g.addColorStop(1, `rgba(220,228,248,${0.22 - i * 0.05})`)
+      ctx.fillStyle = g
+      ctx.fillRect(0, bases[i] - amps[i], w, H)
+    }
+  }
+  P.moonX = null
 }
 
 function snowCaps(ctx, w, pts) {
@@ -498,7 +669,7 @@ export function makeClouds(w, seed) {
 }
 
 export function drawClouds(ctx, w, clouds, P, wind, dt) {
-  if (P.map === "grotto" || P.night) return
+  if (P.map === "grotto" || P.space || P.night) return
   for (const c of clouds) {
     c.x += wind * 26 * dt * c.s + 3 * dt
     if (c.x > w + 200) c.x = -200
@@ -531,6 +702,15 @@ export function drawClouds(ctx, w, clouds, P, wind, dt) {
 }
 
 export function drawLiquid(ctx, w, level, P, lava, t) {
+  if (P.space) {
+    // No sea on the moon: the bottom of the map fades into space.
+    const g = ctx.createLinearGradient(0, level - 50, 0, H)
+    g.addColorStop(0, P.night ? "rgba(0,0,0,0)" : "rgba(223,230,247,0)")
+    g.addColorStop(1, P.night ? "rgba(0,0,0,0.95)" : "rgba(223,230,247,0.9)")
+    ctx.fillStyle = g
+    ctx.fillRect(0, level - 50, w, H - level + 50)
+    return
+  }
   const wave = x => Math.sin(x / 42 + t * 1.8) * 3.2 + Math.sin(x / 17 - t * 2.6) * 1.4
   ctx.beginPath()
   ctx.moveTo(0, H)

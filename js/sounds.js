@@ -244,6 +244,20 @@ const sounds = {
   dig(t) {
     for (let i = 0; i < 3; i++) noiseBurst(t + i * 0.07, {type: "bandpass", from: 500 + Math.random() * 300, to: 250, q: 1.5, gain: 0.3, decay: 0.06})
   },
+  freeze(t) {
+    noiseBurst(t, {type: "highpass", from: 6000, to: 2500, q: 0.7, gain: 0.25, attack: 0.01, decay: 0.5})
+    chime(t + 0.05, [2637, 3136, 2349], {gain: 0.05, decay: 0.25, step: 0.05})
+  },
+  crack(t) {
+    for (let i = 0; i < 4; i++) noiseBurst(t + i * 0.035, {type: "bandpass", from: 3000 + Math.random() * 2000, to: 1500, q: 2, gain: 0.3, decay: 0.05})
+  },
+  ignite(t) {
+    noiseBurst(t, {type: "bandpass", from: 600, to: 2500, q: 0.6, gain: 0.35, attack: 0.04, decay: 0.45})
+  },
+  rumble(t) {
+    noiseBurst(t, {type: "lowpass", from: 260, to: 70, q: 0.8, gain: 0.9, attack: 0.15, decay: 1.8})
+    tone(t, {from: 55, to: 35, gain: 0.35, attack: 0.1, decay: 1.5})
+  },
   whistle(t) { tone(t, {from: 1500, to: 500, gain: 0.07, attack: 0.05, decay: 0.9, curve: "lin"}) },
   tick(t) { tone(t, {type: "square", from: 1000, gain: 0.05, decay: 0.04}) },
   turn(t) { chime(t, [523.3, 784], {gain: 0.08, decay: 0.4, step: 0.08}) },

@@ -37,6 +37,10 @@ const LINES = {
   hedgehog: ["Go get 'em, Spike!", "Off you pop"],
   teleportFail: ["Too solid!", "Can't go there"],
   hurry: ["Hurry up!", "Any day now"],
+  freeze: ["Brrr!", "So... cold...", "Can't feel my snout", "Ice ice baby"],
+  thaw: ["Thawed!", "Warm again", "I'm free!"],
+  burn: ["Hot hot hot!", "My fur's on fire!", "Toasty!", "Stop, drop and dig!"],
+  space: ["Into the void!", "One small step... oops", "See you, space mole", "Wheeee!"],
 }
 const pick = a => a[Math.floor(Math.random() * a.length)]
 const r1 = v => Math.round(v * 10) / 10
@@ -143,6 +147,9 @@ function run() {
   let img = null
 
   const nameOf = t => match.names[t === "a" ? 0 : 1]
+  // Gravity: lower on the moon. Jumps get a little higher there too.
+  const gv = () => GRAV * ((T && T.grav) || 1)
+  const jumpK = () => Math.pow((T && T.grav) || 1, 0.3)
   const night = () => appearanceMode() !== "light"
   const alive = t => g.moles.filter(m => m.team === t && !m.dead)
   const activeMole = () => g && g.moles.find(m => m.id === g.active && !m.dead)
@@ -216,7 +223,7 @@ function run() {
     const r = rng(seed ^ 0x77)
     const names = [...NAMES].sort(() => r() - 0.5)
     const pos = startPositions(T, PER_TEAM, seed)
-    const moles = pos.map((p, i) => ({id: i, team: p.team, name: names[i], x: p.x, y: p.y, hp: 100, face: p.x < T.w / 2 ? 1 : -1, dead: false}))
+    const moles = pos.map((p, i) => ({id: i, team: p.team, name: names[i], x: p.x, y: p.y, hp: 100, face: p.x < T.w / 2 ? 1 : -1, dead: false, frozen: 0, burn: 0}))
     const mines = pickSpots(standSpots(T), 3 + Math.floor(r() * 3), r, pos, 90).map(s => ({x: s.x, y: s.y, armAt: 0, trigger: null}))
     const ammo = {}
     for (const t of TEAMS) {
@@ -276,10 +283,10 @@ function run() {
   }
 
   function serialize() {
-    const {v, map, seed, width, craters, liquid, turn, next, active, wind, turnNo, ammo, weapon: wp, fuse, result} = g
+    const {v, map, seed, width, craters, liquid, turn, next, active, wind, turnNo, ammo, weapon: wp, fuse, result, storm} = g
     return JSON.stringify({
-      v, map, seed, width, craters, liquid, turn, next, active, wind, turnNo, ammo, weapon: wp, fuse, result,
-      moles: g.moles.map(({id, team, name, x, y, hp, face, dead}) => ({id, team, name, x: Math.round(x), y: Math.round(y), hp: Math.max(0, Math.round(hp)), face, dead})),
+      v, map, seed, width, craters, liquid, turn, next, active, wind, turnNo, ammo, weapon: wp, fuse, result, storm: !!storm,
+      moles: g.moles.map(({id, team, name, x, y, hp, face, dead, frozen, burn}) => ({id, team, name, x: Math.round(x), y: Math.round(y), hp: Math.max(0, Math.round(hp)), face, dead, frozen: frozen || 0, burn: burn || 0})),
       graves: g.graves.map(({x, y, team}) => ({x: Math.round(x), y: Math.round(y), team})),
       mines: g.mines.map(({x, y}) => ({x: Math.round(x), y: Math.round(y)})),
       crates: g.crates.map(({x, y, kind, item}) => ({x: Math.round(x), y: Math.round(y), kind, item})),
@@ -295,16 +302,31 @@ function run() {
   function startTurn(first = false) {
     if (!first) g.turn = g.turn === "a" ? "b" : "a"
     const list = g.moles.filter(m => m.team === g.turn)
+    // Frozen moles sit this turn out; if the whole team is frozen, the ice breaks.
+    if (!list.some(m => !m.dead && !m.frozen)) for (const m of list) if (m.frozen) thaw(m)
     for (let k = 0; k < list.length; k++) {
       const m = list[(g.next[g.turn] + k) % list.length]
-      if (!m.dead) {
+      if (!m.dead && !m.frozen) {
         g.active = m.id
         g.next[g.turn] = (list.indexOf(m) + 1) % list.length
         break
       }
     }
+    for (const m of list) {
+      if (m.dead || !m.frozen) continue
+      m.frozen -= 1
+      if (!m.frozen) thaw(m)
+    }
     g.turnNo += 1
     g.wind = Math.round((Math.random() * 2 - 1) * 10) / 10 * (T.ceiling ? 0.4 : 1)
+    // A sandstorm every third turn in the dunes: much stronger wind.
+    g.storm = T.map === "dunes" && g.turnNo % 3 === 0
+    if (g.storm) {
+      g.wind = Math.max(-2, Math.min(2, (g.wind < 0 ? -1 : 1) * (1.3 + Math.random() * 0.6)))
+      floats.push({x: T.w / 2, y: H * 0.3, text: "Sandstorm!", color: "#ffd38a", t0: clock, big: true})
+    }
+    g.statusDone = false
+    g.eventDone = false
     g.phase = "aim"
     g.timer = TURN_SECONDS
     g.retreat = 0
@@ -352,13 +374,33 @@ function run() {
 
   function quiet() {
     if (shots.length || later.length) return false
-    if (g.moles.some(m => !m.dead && m.air)) return false
+    if (g.moles.some(m => !m.dead && (m.air || Math.abs(m.slip || 0) > 6))) return false
     if (g.mines.some(m => m.air || m.trigger != null)) return false
     if (g.crates.some(c => c.air)) return false
     return true
   }
 
   function afterSettle() {
+    // Burning moles smoulder once a turn.
+    if (!g.statusDone) {
+      g.statusDone = true
+      const burning = g.moles.filter(m => !m.dead && m.burn > 0)
+      for (const m of burning) {
+        m.burn -= 1
+        hurt(m, 6, null)
+        for (let i = 0; i < 6; i++) fx.push({type: "fire", x: m.x + (Math.random() - 0.5) * 16, y: m.y - BODY - 10, vx: 0, vy: -40, life: 0, max: 0.4, size: 8 + Math.random() * 6})
+      }
+      if (burning.length) {
+        play("ignite")
+        later.push({at: clock + 0.9, fn: () => {}})
+        return
+      }
+    }
+    // The map's own weather, every third turn.
+    if (!g.eventDone) {
+      g.eventDone = true
+      if (mapEvent()) return
+    }
     const dying = g.moles.filter(m => !m.dead && m.hp <= 0 && !m.dying)
     if (dying.length) {
       dying.forEach((m, i) => {
@@ -396,6 +438,65 @@ function run() {
     }
   }
 
+  function mapEvent() {
+    if (g.turnNo % 3 !== 0) return false
+    if (T.map === "frost") return blizzard()
+    if (T.map === "volcano") return erupt()
+    return false
+  }
+
+  // Moles out in the open (nothing overhead) may freeze solid and miss their next turn.
+  function blizzard() {
+    floats.push({x: T.w / 2, y: H * 0.3, text: "Blizzard!", color: "#d8ecff", t0: clock, big: true})
+    play("whistle")
+    play("freeze")
+    for (let i = 0; i < 160; i++) {
+      fx.push({type: "drop", x: Math.random() * T.w, y: -10 - Math.random() * 120, vx: g.wind * 120 + 60 * (Math.random() - 0.3), vy: 60 + Math.random() * 120, life: 0, max: 2.2, size: 2 + Math.random() * 2.5, color: "#ffffff"})
+    }
+    const exposed = m => [-8, 0, 8].every(dx => {
+      for (let y = m.y - 40; y > m.y - 260; y -= 6) if (isSolid(T, m.x + dx, y)) return false
+      return true
+    })
+    let n = 0
+    for (const m of g.moles) {
+      if (m.dead || m.frozen || !exposed(m) || Math.random() > 0.6) continue
+      later.push({at: clock + 0.6 + n * 0.35, fn: () => {
+        if (m.dead) return
+        m.frozen = 1
+        m.burn = 0
+        play("freeze")
+        say(m, pick(LINES.freeze), "ouch")
+        sparkle(m.x, m.y - BODY, 14)
+      }})
+      n++
+    }
+    later.push({at: clock + 1.2 + n * 0.35, fn: () => {}})
+    return true
+  }
+
+  // The volcano spits lava bombs that set moles on fire.
+  function erupt() {
+    if (!T.vent) return false
+    floats.push({x: T.w / 2, y: H * 0.3, text: "Eruption!", color: "#ffb02e", t0: clock, big: true})
+    play("rumble")
+    shake = Math.max(shake, 14)
+    const count = 4 + Math.floor(Math.random() * 3)
+    for (let i = 0; i < count; i++) {
+      later.push({at: clock + 0.5 + i * 0.25, fn: () => {
+        play("launch")
+        shots.push({kind: "lavabomb", x: T.vent.x + (Math.random() - 0.5) * 30, y: T.vent.y - 8, vx: (Math.random() - 0.5) * 560, vy: -520 - Math.random() * 260, radius: 26, damage: 14, ignite: true, from: null, age: 0, smoke: 0})
+      }})
+    }
+    return true
+  }
+
+  function thaw(m) {
+    m.frozen = 0
+    play("crack")
+    for (let i = 0; i < 12; i++) fx.push({type: "debris", x: m.x + (Math.random() - 0.5) * 24, y: m.y - BODY + (Math.random() - 0.5) * 30, vx: (Math.random() - 0.5) * 260, vy: -80 - Math.random() * 200, life: 0, max: 1, size: 2 + Math.random() * 3, color: "#cdeeff"})
+    if (!m.dead) say(m, pick(LINES.thaw), "yay")
+  }
+
   function finish(result) {
     g.phase = "over"
     g.result = result
@@ -427,6 +528,8 @@ function run() {
 
   function hurt(m, amount, by) {
     if (m.dead || amount <= 0) return
+    // The ice block takes half the blow.
+    if (m.frozen) amount = Math.max(1, Math.round(amount / 2))
     m.hp -= amount
     m.hurtT = clock + 0.8
     floats.push({x: m.x, y: m.y - 54, text: `-${amount}`, color: teamColors[m.team].fill, t0: clock})
@@ -453,14 +556,15 @@ function run() {
     m.hp = 0
     m.dead = true
     m.drowned = true
-    floats.push({x: m.x, y: g.liquid - 20, text: pick(lava ? LINES.lava : LINES.drown), color: lava ? "#ffb02e" : "#7fc8ff", t0: clock})
-    play(lava ? "sizzle" : "splash")
+    floats.push({x: m.x, y: g.liquid - 20, text: pick(T.void ? LINES.space : lava ? LINES.lava : LINES.drown), color: T.void ? "#d8dcff" : lava ? "#ffb02e" : "#7fc8ff", t0: clock})
+    if (!T.void) play(lava ? "sizzle" : "splash")
     play("voice", {pitch: m.pitch, syl: 1, mood: "die"})
     splash(m.x, lava)
     if (m.id === g.active && (g.phase === "aim" || g.phase === "retreat")) endTurnNow()
   }
 
   function splash(x, lava) {
+    if (T.void) return
     for (let i = 0; i < 16; i++) {
       fx.push({type: "drop", x: x + (Math.random() - 0.5) * 14, y: g.liquid, vx: (Math.random() - 0.5) * 160, vy: -150 - Math.random() * 260, life: 0, max: 1.2, size: 2 + Math.random() * 3, color: lava ? "#ffb02e" : P.night ? "#2f7fd0" : "#bfe6ff"})
     }
@@ -505,9 +609,14 @@ function run() {
       if (d > reach) continue
       const k = 1 - d / reach
       hurt(m, Math.round(dmg * (0.3 + 0.7 * k)), by)
+      if (m.frozen && k > 0.25) thaw(m)
+      if (opts.ignite && !m.dead && m.hp > 0) {
+        if (!m.burn) say(m, pick(LINES.burn), "ouch")
+        m.burn = 2
+      }
       const nx = d > 1 ? (c.x - x) / d : 0
       const ny = d > 1 ? (c.y - y) / d : -1
-      const push = 540 * k * (0.55 + r / 110)
+      const push = 540 * k * (0.55 + r / 110) * (m.frozen ? 0.5 : 1)
       m.vx += nx * push
       m.vy += Math.min(ny, -0.45) * push
       m.air = true
@@ -776,13 +885,23 @@ function run() {
     m.squash = Math.max(0, (m.squash || 0) - h * 4)
     const canMove = m.id === g.active && (g.phase === "aim" || g.phase === "retreat") && !(g.phase === "aim" && g.shotsLeft) && !paused
     if (!m.air) {
-      if (canMove && walking) walk(m, walking, h)
-      else m.walkT = 0
+      const icy = T.map === "frost"
+      if (canMove && walking) {
+        walk(m, walking, h)
+        if (icy) m.slip = walking * 72
+      } else if (icy && Math.abs(m.slip || 0) > 6) {
+        // Snow and ice are slippery: keep sliding after you stop.
+        walk(m, Math.sign(m.slip), h, Math.abs(m.slip), false)
+        m.slip *= 1 - h * (matAt(m.x, m.y + 2) === M.ICE ? 0.8 : 3)
+      } else {
+        m.walkT = 0
+        m.slip = 0
+      }
       if (canMove && jumpQueued) {
         const back = jumpQueued === "back"
         jumpQueued = null
         m.vx = back ? -m.face * 75 : m.face * 175
-        m.vy = back ? -480 : -330
+        m.vy = (back ? -480 : -330) * jumpK()
         m.air = true
         m.squash = 0.6
         play("voice", {pitch: m.pitch, syl: 1, mood: "hup"})
@@ -795,7 +914,7 @@ function run() {
       }
       return
     }
-    m.vy += GRAV * h
+    m.vy += gv() * h
     const nx = m.x + m.vx * h
     const ny = m.y + m.vy * h
     // Sideways into a wall.
@@ -809,14 +928,24 @@ function run() {
       m.vy = 0
     } else if (m.vy >= 0 && (isSolid(T, m.x, ny) || isSolid(T, m.x - 5, ny) || isSolid(T, m.x + 5, ny))) {
       const impact = m.vy
+      const under = matAt(m.x, ny)
+      if (under === M.CAP && impact > 120) {
+        // Mushroom caps are springy.
+        m.vy = -Math.max(impact * 0.9, 430)
+        m.squash = 0.8
+        play("bounce", 1)
+        return
+      }
       if (m.knocked && impact > 260) {
         m.vy = -impact * 0.3
         m.vx *= 0.55
         play("bounce", Math.min(1, impact / 700))
       } else {
-        if (impact > 540) hurt(m, Math.round((impact - 540) * 0.08), null)
+        const soft = (T.map === "dunes" || T.map === "wreck") && under === M.SOIL
+        if (impact > 540 && !soft) hurt(m, Math.round((impact - 540) * 0.08), null)
         let k = 0
         while (isSolid(T, m.x, m.y) && k++ < 30) m.y -= 1
+        if (T.map === "frost") m.slip = m.vx * 0.7
         m.vx = 0
         m.vy = 0
         m.air = false
@@ -829,10 +958,16 @@ function run() {
     if (m.y - BODY > g.liquid) drown(m, T.lava)
   }
 
-  function walk(m, dir, h) {
-    m.face = dir
+  const matAt = (x, y) => {
+    x = Math.round(x)
+    y = Math.round(y)
+    return x >= 0 && x < T.w && y >= 0 && y < H ? T.mat[y * T.w + x] : 0
+  }
+
+  function walk(m, dir, h, speed = 72, turn = true) {
+    if (turn) m.face = dir
     m.walkT = (m.walkT || 0) + h
-    const nx = m.x + dir * 72 * h
+    const nx = m.x + dir * speed * h
     const tx = Math.round(nx)
     if (tx === Math.round(m.x)) {
       m.x = nx
@@ -872,7 +1007,8 @@ function run() {
     }
     if (s.kind === "hedgehog") return stepHedgehog(s, h)
     if (s.wind) s.vx += g.wind * 140 * h
-    s.vy += GRAV * h
+    s.vy += gv() * h
+    if (s.kind === "lavabomb" && Math.random() < 0.6) fx.push({type: "fire", x: s.x, y: s.y, vx: 0, vy: -10, life: 0, max: 0.35, size: 6 + Math.random() * 5})
     if (s.kind === "rocket" || s.kind === "missile") {
       s.smoke += h
       if (s.smoke > 0.025) {
@@ -892,7 +1028,7 @@ function run() {
     if (s.x < -150 || s.x > T.w + 150 || s.y > H + 20) return "gone"
     if (s.y > g.liquid + 4) {
       splash(s.x, T.lava)
-      play(T.lava ? "sizzle" : "splash")
+      if (!T.void) play(T.lava ? "sizzle" : "splash")
       return "gone"
     }
     const impact = !s.bounce
@@ -908,8 +1044,9 @@ function run() {
     s.y = py
     const vn = s.vx * n.x + s.vy * n.y
     if (vn < 0) {
-      s.vx -= (1 + s.bounce) * vn * n.x
-      s.vy -= (1 + s.bounce) * vn * n.y
+      const b = matAt(s.x + n.x * -3, s.y + n.y * -3) === M.CAP ? 0.95 : s.bounce
+      s.vx -= (1 + b) * vn * n.x
+      s.vy -= (1 + b) * vn * n.y
       s.vx *= 0.8
       if (Math.abs(vn) > 50) play("bounce", Math.min(1, Math.abs(vn) / 400))
       if (Math.hypot(s.vx, s.vy) < 35) s.rest = true
@@ -920,11 +1057,11 @@ function run() {
   function stepHedgehog(s, h) {
     if (s.y > g.liquid) {
       splash(s.x, T.lava)
-      play(T.lava ? "sizzle" : "splash")
+      if (!T.void) play(T.lava ? "sizzle" : "splash")
       return "gone"
     }
     if (s.air) {
-      s.vy += GRAV * h
+      s.vy += gv() * h
       const nx = s.x + s.vx * h
       const ny = s.y + s.vy * h
       if (isSolid(T, nx, s.y - 8) || nx < 4 || nx > T.w - 4) s.vx = -s.vx * 0.3
@@ -967,7 +1104,8 @@ function run() {
         shots.push({kind: "bomblet", x: s.x, y: s.y - 6, vx: (Math.random() - 0.5) * 420, vy: -260 - Math.random() * 220, radius: 26, damage: 22, from: s.from, age: 0})
       }
     }
-    explode(s.x, s.y, s.radius, s.damage, s.from)
+    explode(s.x, s.y, s.radius, s.damage, s.from, {ignite: s.ignite})
+    if (s.ignite) play("ignite")
   }
 
   function stepThing(o, h, landSound) {
@@ -979,7 +1117,7 @@ function run() {
     if (o.chute) {
       o.vy = 70
       o.x += Math.sin(clock * 1.5 + o.y / 50) * 12 * h + g.wind * 20 * h
-    } else o.vy += GRAV * h
+    } else o.vy += gv() * h
     const nx = o.x + (o.vx || 0) * h
     if (!isSolid(T, nx, o.y - 4) && nx > 4 && nx < T.w - 4) o.x = nx
     else o.vx = -(o.vx || 0) * 0.3
@@ -1139,7 +1277,7 @@ function run() {
   function stepFx(f, dt) {
     f.life += dt
     if (f.type === "debris" || f.type === "drop") {
-      f.vy += GRAV * dt
+      f.vy += gv() * dt
       f.x += f.vx * dt
       f.y += f.vy * dt
     } else if (f.vx != null) {
@@ -1190,9 +1328,11 @@ function run() {
       const showAim = aimInfo && (w.aim === "power" || w.aim === "dir") && g.phase === "aim"
       drawMole(ctx, {...act, aim: showAim ? aimInfo.angle : g.phase === "aim" ? (act.face > 0 ? -0.35 : Math.PI + 0.35) : null, weapon: g.phase === "aim" ? w.id : null}, teamColors[act.team], L, ct)
     }
+    for (const m of g.moles) if (!m.dead) drawStatus(ctx, m, t)
     for (const sh of shots) drawShot(ctx, sh, P.night, ct, 12 * px)
     drawFx(ctx)
     drawLiquid(ctx, T.w, g.liquid, P, T.lava, t)
+    if (g.storm) drawStorm(ctx, t)
     drawAmbient(ctx, T.w, P, amb, g.wind, dt, t)
 
     // Labels, aim, bubbles, floating numbers.
@@ -1259,6 +1399,68 @@ function run() {
 
     ctx.setTransform(1, 0, 0, 1, 0, 0)
     drawHud(t)
+  }
+
+  // An ice block round a frozen mole; little flames on a burning one.
+  function drawStatus(ctx, m, t) {
+    if (m.frozen) {
+      ctx.save()
+      ctx.beginPath()
+      ctx.roundRect(m.x - 20, m.y - 47, 40, 49, 7)
+      ctx.fillStyle = P.night ? "rgba(120,190,255,0.28)" : "rgba(190,235,255,0.55)"
+      ctx.fill()
+      ctx.lineWidth = 2
+      ctx.strokeStyle = P.night ? "rgba(160,215,255,0.9)" : "rgba(255,255,255,0.95)"
+      ctx.stroke()
+      ctx.strokeStyle = "rgba(255,255,255,0.8)"
+      ctx.lineWidth = 2.5
+      ctx.beginPath()
+      ctx.moveTo(m.x - 13, m.y - 40)
+      ctx.lineTo(m.x - 5, m.y - 40)
+      ctx.moveTo(m.x - 14, m.y - 34)
+      ctx.lineTo(m.x - 14, m.y - 22)
+      ctx.stroke()
+      ctx.restore()
+    }
+    if (m.burn > 0) {
+      ctx.save()
+      for (let i = 0; i < 3; i++) {
+        const fx0 = m.x + (i - 1) * 7
+        const hgt = 10 + Math.sin(t * 14 + i * 2 + m.id) * 3 + (i === 1 ? 5 : 0)
+        const base = m.y - BODY - 14
+        ctx.beginPath()
+        ctx.moveTo(fx0 - 5, base)
+        ctx.quadraticCurveTo(fx0 - 5, base - hgt * 0.6, fx0, base - hgt)
+        ctx.quadraticCurveTo(fx0 + 5, base - hgt * 0.6, fx0 + 5, base)
+        ctx.closePath()
+        ctx.fillStyle = i === 1 ? "#ffd84a" : "#ff7a22"
+        ctx.fill()
+      }
+      ctx.restore()
+    }
+  }
+
+  // Blowing sand during a sandstorm.
+  function drawStorm(ctx, t) {
+    ctx.save()
+    ctx.fillStyle = P.night ? "rgba(90,70,40,0.18)" : "rgba(230,190,120,0.22)"
+    ctx.fillRect(0, 0, T.w, H)
+    ctx.strokeStyle = P.night ? "rgba(200,170,120,0.35)" : "rgba(255,235,190,0.6)"
+    ctx.lineWidth = 1.5
+    const dir = g.wind < 0 ? -1 : 1
+    ctx.beginPath()
+    for (let i = 0; i < T.w / 12; i++) {
+      const x = (((hash01(i, 1) * T.w + dir * t * 520 * (0.6 + hash01(i, 2))) % T.w) + T.w) % T.w
+      const y = hash01(i, 3) * H
+      ctx.moveTo(x, y)
+      ctx.lineTo(x - dir * 26, y + 2)
+    }
+    ctx.stroke()
+    ctx.restore()
+  }
+  const hash01 = (a, b) => {
+    const v = Math.sin(a * 127.1 + b * 311.7) * 43758.5453
+    return v - Math.floor(v)
   }
 
   function drawFx(ctx) {
@@ -1597,7 +1799,7 @@ function run() {
       if (now - jumpAt < 350 && !m.flipped) {
         m.flipped = true
         m.vx = -m.face * 80
-        m.vy = -470
+        m.vy = -470 * jumpK()
       }
       return
     }
@@ -1798,8 +2000,8 @@ function run() {
     const act = activeMole()
     link.send({
       t: "mo",
-      g: {turn: g.turn, active: g.active, phase: g.phase, timer: r2(g.timer), retreat: r2(g.retreat), wind: g.wind, liquid: r1(g.liquid), liquidTarget: g.liquidTarget, weapon: g.weapon, fuse: g.fuse, shotsLeft: g.shotsLeft, turnNo: g.turnNo, ammo: g.ammo},
-      m: g.moles.map(m => [r1(m.x), r1(m.y), Math.round(m.hp), m.face, m.dead ? 1 : 0, m.air ? 1 : 0, m.walkT > 0 ? 1 : 0, r2(m.squash || 0), r2(Math.max(0, (m.hurtT || 0) - clock)), m.talk && m.talk.until > clock ? [m.talk.text, r2(m.talk.until - clock)] : 0, m.dying ? 1 : 0]),
+      g: {storm: !!g.storm, turn: g.turn, active: g.active, phase: g.phase, timer: r2(g.timer), retreat: r2(g.retreat), wind: g.wind, liquid: r1(g.liquid), liquidTarget: g.liquidTarget, weapon: g.weapon, fuse: g.fuse, shotsLeft: g.shotsLeft, turnNo: g.turnNo, ammo: g.ammo},
+      m: g.moles.map(m => [r1(m.x), r1(m.y), Math.round(m.hp), m.face, m.dead ? 1 : 0, m.air ? 1 : 0, m.walkT > 0 ? 1 : 0, r2(m.squash || 0), r2(Math.max(0, (m.hurtT || 0) - clock)), m.talk && m.talk.until > clock ? [m.talk.text, r2(m.talk.until - clock)] : 0, m.dying ? 1 : 0, m.frozen || 0, m.burn || 0]),
       s: shots.map(x => [x.kind, r1(x.x), r1(x.y), r1(x.vx), r1(x.vy), r2(x.spin || 0), x.dir || 0, x.fuse == null ? null : r2(x.fuse), x.air ? 1 : 0]),
       mi: g.mines.map(x => [r1(x.x), r1(x.y), r2(Math.max(0, (x.armAt || 0) - clock)), x.trigger == null ? -1 : r2(Math.max(0, x.trigger - clock))]),
       cr: g.crates.map(x => [r1(x.x), r1(x.y), x.kind, x.item, x.chute ? 1 : 0]),
@@ -1832,7 +2034,7 @@ function run() {
   const str = (v, max) => typeof v === "string" && v.length <= max
   const isWeapon = id => WEAPONS.some(w => w.id === id)
   const PHASES = new Set(["aim", "retreat", "settle", "dig", "drop", "over"])
-  const SHOT_KINDS = new Set(["rocket", "missile", "grenade", "cluster", "bomblet", "charge", "hedgehog"])
+  const SHOT_KINDS = new Set(["rocket", "missile", "grenade", "cluster", "bomblet", "charge", "hedgehog", "lavabomb"])
   function cleanLoadout(x, fallback) {
     const ammo = {}
     const wp = {}
@@ -1869,6 +2071,7 @@ function run() {
       liquid: num(x.liquid, 0, H + 100) ? x.liquid : g.liquid,
       liquidTarget: num(x.liquidTarget, 0, H + 100) ? x.liquidTarget : g.liquidTarget,
       shotsLeft: x.shotsLeft === 1 ? 1 : 0,
+      storm: !!x.storm,
       turnNo: Number.isInteger(x.turnNo) && x.turnNo >= 0 ? x.turnNo : g.turnNo,
       ...cleanLoadout(x, g),
     }
@@ -1910,7 +2113,9 @@ function run() {
     list(d.m, g.moles.length).forEach((v, i) => {
       const m = g.moles[i]
       if (!m || !Array.isArray(v) || !isPoint(v[0], v[1]) || !num(v[2], -1000, 1000)) return
-      const [x, y, hp, face, dead, air, walk, squash, hurtIn0, talk0, dying] = v
+      const [x, y, hp, face, dead, air, walk, squash, hurtIn0, talk0, dying, frozen, burn] = v
+      m.frozen = Number.isInteger(frozen) && frozen > 0 && frozen < 4 ? frozen : 0
+      m.burn = Number.isInteger(burn) && burn > 0 && burn < 4 ? burn : 0
       const hurtIn = num(hurtIn0, 0, 5) ? hurtIn0 : 0
       const talk = Array.isArray(talk0) && str(talk0[0], 80) && num(talk0[1], 0, 10) ? talk0 : 0
       aimAt(m, x, y)
@@ -1973,7 +2178,7 @@ function run() {
         x.x += x.dir * 85 * dt
         continue
       }
-      x.vy += GRAV * dt
+      x.vy += gv() * dt
       x.x += x.vx * dt
       x.y += x.vy * dt
       if (x.spin != null) x.spin += x.vx * dt * 0.05
@@ -1988,12 +2193,12 @@ function run() {
       repaint(carve(T, c[0], c[1], c[2]))
     }
     sentCraters = g.craters.length
-    for (const k of ["turn", "next", "active", "wind", "turnNo", "ammo", "weapon", "fuse", "liquid", "result"]) g[k] = d[k]
+    for (const k of ["turn", "next", "active", "wind", "turnNo", "ammo", "weapon", "fuse", "liquid", "result", "storm"]) g[k] = d[k]
     const byId = new Map(g.moles.map(m => [m.id, m]))
     for (const dm of d.moles) {
       const m = byId.get(dm.id)
       if (!m) continue
-      Object.assign(m, {x: dm.x, y: dm.y, hp: dm.hp, face: dm.face, dead: dm.dead, vx: 0, vy: 0, air: !dm.dead, tx: null, ty: null, walking: false, dying: false})
+      Object.assign(m, {x: dm.x, y: dm.y, hp: dm.hp, face: dm.face, dead: dm.dead, frozen: dm.frozen || 0, burn: dm.burn || 0, slip: 0, vx: 0, vy: 0, air: !dm.dead, tx: null, ty: null, walking: false, dying: false})
     }
     const settle = x => ({...x, vx: 0, vy: 0, air: true})
     g.mines = d.mines.map(x => settle({...x, armAt: 0, trigger: null}))
@@ -2007,6 +2212,8 @@ function run() {
     g.retreat = 0
     g.shotsLeft = 0
     g.hurried = false
+    g.statusDone = false
+    g.eventDone = false
     g.dealt = {hit: 0, friendly: false, self: false, kills: 0}
     g.liquidTarget = g.liquid
     T.liquid = g.liquid
@@ -2042,7 +2249,8 @@ function run() {
     if (!Array.isArray(d.moles) || d.moles.length !== PER_TEAM * 2) throw new Error("bad snapshot")
     d.moles = d.moles.map((m, i) => {
       if (!m || !isPoint(m.x, m.y) || !num(m.hp, 0, 1000) || !str(m.name, 24)) throw new Error("bad mole")
-      return {id: i, team: m.team === "b" ? "b" : "a", name: m.name, x: m.x, y: m.y, hp: m.hp, face: m.face < 0 ? -1 : 1, dead: !!m.dead}
+      const small = v => (Number.isInteger(v) && v > 0 && v < 4 ? v : 0)
+      return {id: i, team: m.team === "b" ? "b" : "a", name: m.name, x: m.x, y: m.y, hp: m.hp, face: m.face < 0 ? -1 : 1, dead: !!m.dead, frozen: small(m.frozen), burn: small(m.burn)}
     })
     d.craters = list(d.craters, 5000).filter(c => Array.isArray(c) && isPoint(c[0], c[1]) && num(c[2], 1, 120))
     d.graves = list(d.graves, 20).filter(x => x && isPoint(x.x, x.y)).map(x => ({x: x.x, y: x.y, team: x.team === "b" ? "b" : "a"}))
@@ -2054,6 +2262,7 @@ function run() {
     d.turnNo = Number.isInteger(d.turnNo) ? d.turnNo : 1
     d.liquid = num(d.liquid, 0, H + 100) ? d.liquid : H - 40
     d.result = ["a", "b", "draw"].includes(d.result) ? d.result : null
+    d.storm = !!d.storm
     Object.assign(d, cleanLoadout(d, freshLoadout()))
     return d
   }

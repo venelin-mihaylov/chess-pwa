@@ -387,6 +387,19 @@ export function drawShot(ctx, s, night, t, fontPx) {
       if (s.fuse != null) label(ctx, String(Math.max(1, Math.ceil(s.fuse))), 0, -14, fontPx, night)
       break
     }
+    case "lavabomb": {
+      const g = ctx.createRadialGradient(0, 0, 1, 0, 0, 13)
+      g.addColorStop(0, "#fff2b0")
+      g.addColorStop(0.45, "#ff9a2e")
+      g.addColorStop(1, "rgba(220,60,10,0)")
+      ctx.fillStyle = g
+      ctx.beginPath(); ctx.arc(0, 0, 13, 0, TAU); ctx.fill()
+      ctx.fillStyle = "#3a1a10"
+      ctx.beginPath(); ctx.arc(0, 0, 6, 0, TAU); ctx.fill()
+      ctx.fillStyle = "#ff7a22"
+      ctx.beginPath(); ctx.arc(-1.5, -1.5, 2.6, 0, TAU); ctx.fill()
+      break
+    }
     case "bomblet":
       ctx.fillStyle = "#3d4048"
       ctx.beginPath(); ctx.arc(0, 0, 4.5, 0, TAU); ctx.fill(); ctx.stroke()

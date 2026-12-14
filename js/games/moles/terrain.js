@@ -16,6 +16,9 @@ export const MAPS = [
   {id: "grotto", name: "Glowcap Grotto", ceiling: true},
   {id: "isles", name: "Drifting Isles"},
   {id: "volcano", name: "Cinder Isle", lava: true},
+  {id: "fort", name: "Old Fort"},
+  {id: "wreck", name: "Shipwreck Cove"},
+  {id: "moon", name: "Moon Crater", grav: 0.42, void: true},
 ]
 export const mapInfo = id => MAPS.find(m => m.id === id) || MAPS[0]
 
@@ -325,13 +328,148 @@ function stepPyramid(T, x, y, r) {
   rect(T, x - 9, y - 30, x + 9, y, M.AIR)
 }
 
+function palm(T, x, y, r) {
+  const th = 110 + r() * 60
+  const lean = (r() < 0.5 ? -1 : 1) * (30 + r() * 30)
+  let px = x
+  let py = y + 6
+  const segs = 8
+  for (let i = 1; i <= segs; i++) {
+    const t = i / segs
+    const nx = x + lean * t * t
+    const ny = y + 6 - th * t
+    capsule(T, px, py, nx, ny, 7 - t * 2.5, 6.5 - t * 2.5, M.WOOD)
+    px = nx
+    py = ny
+  }
+  // Fronds droop out from the crown.
+  for (let k = 0; k < 7; k++) {
+    const a = -Math.PI / 2 + (k - 3) * 0.5 + (r() - 0.5) * 0.2
+    const len = 46 + r() * 22
+    let fx = px
+    let fy = py
+    for (let s = 1; s <= 8; s++) {
+      const t = s / 8
+      const nx = px + Math.cos(a) * len * t
+      const ny = py + Math.sin(a) * len * t + len * 0.55 * t * t
+      capsule(T, fx, fy, nx, ny, 4.5 - t * 3, 4.5 - t * 3, M.LEAF)
+      fx = nx
+      fy = ny
+    }
+  }
+  ellipse(T, px, py + 4, 9, 7, M.WOOD)
+}
+
+/** A small castle: hall with a door, crenellated wall walk, two towers with slit windows. */
+function castle(T, cx, gy, r, door) {
+  const half = 80 + r() * 25
+  const wallH = 78 + r() * 18
+  const top = gy - wallH
+  // Foundation down into the hill so the castle sits on slopes.
+  rect(T, cx - half, top, cx + half, gy + 40, M.BRICK)
+  // The hall inside.
+  rect(T, cx - half + 14, top + 16, cx + half - 14, gy - 3, M.AIR)
+  // Crenellations on the wall walk.
+  for (let x = cx - half; x <= cx + half - 8; x += 18) rect(T, x, top - 12, x + 9, top, M.BRICK)
+  // Towers.
+  for (const sx of [-1, 1]) {
+    const tx = cx + sx * (half - 14)
+    const th = wallH + 50 + r() * 30
+    rect(T, tx - 22, gy - th, tx + 22, gy + 20, M.BRICK)
+    for (let x = tx - 22; x <= tx + 14; x += 14) rect(T, x, gy - th - 12, x + 8, gy - th, M.BRICK)
+    for (let k = 0; k < 2; k++) rect(T, tx - 2, gy - th + 22 + k * 34, tx + 2, gy - th + 38 + k * 34, M.AIR)
+  }
+  // A door on the side facing the valley, and an arched window on the other.
+  const dx = cx + door * (half - 4)
+  rect(T, dx - 12, gy - 42, dx + 12, gy - 3, M.AIR)
+  ellipse(T, dx, gy - 42, 12, 12, M.AIR)
+  const wx = cx - door * (half - 40)
+  rect(T, wx - 7, top + 30, wx + 7, top + 50, M.AIR)
+  ellipse(T, wx, top + 30, 7, 7, M.AIR)
+}
+
+/** A wrecked ship on its side: a hollow tilted hull with a hole, a broken mast and a lookout. */
+function shipwreck(T, cx, deckY, r) {
+  const half = 150 + r() * 30
+  const depth = 70 + r() * 12
+  const tilt = (r() < 0.5 ? -1 : 1) * (0.08 + r() * 0.06)
+  for (let x = Math.floor(cx - half); x <= cx + half; x++) {
+    const t = (x - cx) / half
+    const top = deckY + tilt * (x - cx) - (Math.abs(t) > 0.82 ? (Math.abs(t) - 0.82) * 120 : 0)
+    const bottom = deckY + tilt * (x - cx) + depth * Math.sqrt(Math.max(0, 1 - t * t))
+    for (let y = Math.floor(top); y <= bottom; y++) {
+      const inner = y > top + 8 && y < bottom - 9 && Math.abs(t) < 0.9
+      put(T, x, y, inner ? M.AIR : M.WOOD)
+    }
+  }
+  // A hole stove in the side, and a gap in the deck to climb through.
+  ellipse(T, cx + half * 0.35 * (tilt > 0 ? -1 : 1), deckY + depth * 0.5, 26, 20, M.AIR)
+  const gx = cx - half * 0.15
+  rect(T, gx - 18, deckY + tilt * (gx - cx) - 2, gx + 18, deckY + tilt * (gx - cx) + 10, M.AIR)
+  // Mast, snapped and leaning.
+  const mx = cx + half * 0.1
+  const my = deckY + tilt * (mx - cx)
+  const lean = tilt * 300 + (r() - 0.5) * 30
+  capsule(T, mx, my + 4, mx + lean, my - 150, 6, 4.5, M.WOOD)
+  rect(T, mx + lean * 0.75 - 16, my - 118, mx + lean * 0.75 + 16, my - 110, M.WOOD)
+  capsule(T, mx + lean * 0.45 - 40, my - 80, mx + lean * 0.45 + 40, my - 74, 3, 3, M.WOOD)
+}
+
+/** Moon base bits: a dome with a door, a lander on legs, an antenna. */
+function dome(T, x, y, r) {
+  const rad = 46 + r() * 16
+  ellipse(T, x, y + 2, rad, rad * 0.8, M.BRICK, false, "top")
+  ellipse(T, x, y + 2, rad - 9, rad * 0.8 - 9, M.AIR, false, "top")
+  rect(T, x - rad, y, x + rad, y + 10, M.BRICK)
+  rect(T, x + rad - 16, y - 30, x + rad + 2, y - 1, M.AIR)
+  capsule(T, x - rad * 0.4, y - rad * 0.75, x - rad * 0.5, y - rad * 0.75 - 40, 2, 1.5, M.BRICK)
+  ellipse(T, x - rad * 0.5, y - rad * 0.75 - 44, 7, 4, M.BRICK)
+}
+
+function lander(T, x, y, r) {
+  const bw = 34 + r() * 8
+  capsule(T, x - bw, y + 4, x - bw * 0.5, y - 30, 2.5, 2.5, M.BRICK)
+  capsule(T, x + bw, y + 4, x + bw * 0.5, y - 30, 2.5, 2.5, M.BRICK)
+  rect(T, x - bw - 6, y, x - bw + 6, y + 4, M.BRICK)
+  rect(T, x + bw - 6, y, x + bw + 6, y + 4, M.BRICK)
+  rect(T, x - bw * 0.7, y - 58, x + bw * 0.7, y - 26, M.BRICK)
+  tri(T, x - bw * 0.5, y - 58, x + bw * 0.5, y - 58, x, y - 84, M.BRICK)
+}
+
 /* ---------- Maps ---------- */
 
 const GEN = {
   meadow(T, r, n) {
+    // Three layouts: rolling hills, twin hills across a lake, or terraced cliffs.
+    const layout = ["hills", "twin", "terraces"][Math.floor(r() * 3)]
+    T.layout = layout
     const base = H * (0.5 + r() * 0.06)
     const h = waves(r, T.w, [[0.1, 1.3], [0.05, 3.2], [0.018, 8]])
-    ground(T, x => base + h(x), n, {warp: 34, caves: 0.69, shore: 110})
+    let shape = x => base + h(x)
+    if (layout === "twin") {
+      const gap = T.w * (0.42 + r() * 0.16)
+      const gw = 90 + r() * 50
+      const small = waves(r, T.w, [[0.05, 2.5], [0.018, 8]])
+      shape = x => {
+        const d = Math.abs(x - gap)
+        const hill = base - H * 0.08 + small(x)
+        return d < gw ? hill + (H - hill) * Math.pow(1 - d / gw, 0.6) : hill
+      }
+    } else if (layout === "terraces") {
+      const steps = 3 + Math.floor(r() * 3)
+      const levels = Array.from({length: steps}, () => base - H * 0.14 + r() * H * 0.26)
+      const small = waves(r, T.w, [[0.008, 9]])
+      shape = x => {
+        const f = (x / T.w) * steps
+        const i = Math.min(steps - 1, Math.floor(f))
+        const j = Math.min(steps - 1, i + 1)
+        const t = f - i
+        // Mostly flat steps with short steep cliffs between them.
+        const k = t < 0.82 ? 0 : (t - 0.82) / 0.18
+        return levels[i] + (levels[j] - levels[i]) * k * k * (3 - 2 * k) + small(x)
+      }
+    }
+    ground(T, shape, n, {warp: layout === "terraces" ? 18 : 34, caves: 0.69, shore: 110})
     seams(T, n, 0.76)
     const used = []
     const trees = Math.round(T.w / 300)
@@ -506,6 +644,7 @@ const GEN = {
       return y
     }
     ground(T, h, n, {warp: 24, caves: 0.74, shore: 120})
+    T.vent = {x: Math.round(cx), y: Math.round(h(cx) - 6)}
     for (let x = 0; x < T.w; x++) {
       if (Math.abs(x - cx) > coneW * 1.15) continue
       for (let y = 0; y < H; y++) if (T.mat[y * T.w + x] === M.SOIL && (Math.abs(x - cx) < coneW * 0.9 || n(x / 30, y / 30) > 0.5)) T.mat[y * T.w + x] = M.BASALT
@@ -516,13 +655,88 @@ const GEN = {
     for (let i = 0; i < 3; i++) { const s = propSpot(T, r, used, {gap: 60, head: 40, mats: [M.SOIL, M.BASALT]}); if (s) boulder(T, s.x, s.y, r, M.BASALT) }
     grass(T, r, {density: 0.18, tall: 3, flowers: 0})
   },
+
+  fort(T, r, n) {
+    // Two hills, each with a castle, and a moat in the valley between.
+    const valley = T.w * (0.44 + r() * 0.12)
+    const base = H * 0.6
+    const h = waves(r, T.w, [[0.03, 3], [0.012, 8]])
+    ground(T, x => {
+      const d = Math.abs(x - valley)
+      const hill = base - H * 0.14 * Math.min(1, d / (T.w * 0.22)) + h(x)
+      return d < 70 ? hill + (H - 18 - hill) * Math.pow(1 - d / 70, 0.5) : hill
+    }, n, {warp: 22, caves: 0.75, shore: 100})
+    seams(T, n, 0.76)
+    const used = [valley]
+    for (const side of [-1, 1]) {
+      const cx = Math.round(side < 0 ? valley * (0.42 + r() * 0.12) : valley + (T.w - valley) * (0.46 + r() * 0.12))
+      const gy = surfaceY(T, cx)
+      if (gy < T.liquid - 40) {
+        castle(T, cx, gy, r, side < 0 ? 1 : -1)
+        used.push(cx - 60, cx, cx + 60)
+      }
+    }
+    for (let i = 0; i < Math.round(T.w / 420); i++) { const s = propSpot(T, r, used, {head: 170, gap: 120}); if (s) oak(T, s.x, s.y, r) }
+    for (let i = 0; i < 2; i++) { const s = propSpot(T, r, used, {gap: 60, head: 40}); if (s) bush(T, s.x, s.y, r) }
+    { const s = propSpot(T, r, used, {gap: 80, head: 160}); if (s) column(T, s.x, s.y, r) }
+    grass(T, r, {density: 0.85, tall: 6, flowers: 0.04})
+  },
+
+  wreck(T, r, n) {
+    // Sandy islands in a shallow bay, a wrecked ship on the middle one, palms.
+    T.liquid = H - 64
+    const count = T.w > 1450 ? 3 : 2
+    const isl = Array.from({length: count}, (_, i) => ({cx: T.w * ((i + 0.5) / count) + (r() - 0.5) * 80, hw: T.w / count * (0.34 + r() * 0.08), top: H * (0.62 + r() * 0.08)}))
+    const ripple = waves(r, T.w, [[0.012, 7]])
+    ground(T, x => {
+      let y = H + 40
+      for (const s of isl) {
+        const t = (x - s.cx) / s.hw
+        if (Math.abs(t) < 1) y = Math.min(y, s.top + (H - s.top + 40) * Math.pow(Math.abs(t), 2.4) + ripple(x))
+      }
+      return y
+    }, n, {warp: 8, shore: 60})
+    seams(T, n, 0.74, M.SOIL, M.ROCK, 30, 50)
+    const used = []
+    const mid = isl[Math.floor(count / 2)]
+    const shipX = mid.cx + (r() - 0.5) * mid.hw * 0.3
+    shipwreck(T, shipX, surfaceY(T, shipX) - 46, r)
+    used.push(shipX - 160, shipX, shipX + 160)
+    for (let i = 0; i < count + 2; i++) { const s = propSpot(T, r, used, {gap: 110, head: 190, margin: 60}); if (s) palm(T, s.x, s.y, r) }
+    for (let i = 0; i < 3; i++) { const s = propSpot(T, r, used, {gap: 60, head: 40, margin: 50}); if (s) boulder(T, s.x, s.y, r) }
+    grass(T, r, {density: 0.1, tall: 5, flowers: 0})
+  },
+
+  moon(T, r, n) {
+    // Low gravity, no sea: fall off and you're lost in space.
+    T.grav = 0.42
+    T.void = true
+    T.liquid = H - 26
+    const base = H * (0.56 + r() * 0.06)
+    const h = waves(r, T.w, [[0.05, 1.5], [0.02, 4], [0.008, 11]])
+    const bowls = Array.from({length: 3 + Math.floor(r() * 3)}, () => ({x: 80 + r() * (T.w - 160), r: 50 + r() * 90}))
+    ground(T, x => {
+      let y = base + h(x)
+      for (const b of bowls) {
+        const d = Math.abs(x - b.x) / b.r
+        if (d < 1) y += b.r * 0.42 * (1 - d * d)
+        y -= b.r * 0.16 * Math.exp(-(((d - 1) * 4) ** 2))
+      }
+      return y
+    }, n, {warp: 20, caves: 0.74, shore: 140})
+    seams(T, n, 0.72)
+    const used = []
+    { const s = propSpot(T, r, used, {gap: 200, head: 120}); if (s) dome(T, s.x, s.y, r) }
+    { const s = propSpot(T, r, used, {gap: 200, head: 120}); if (s) lander(T, s.x, s.y, r) }
+    for (let i = 0; i < 5; i++) { const s = propSpot(T, r, used, {gap: 60, head: 40}); if (s) boulder(T, s.x, s.y, r) }
+  },
 }
 
 /** Build the terrain for a map. `craters` are replayed on top ([x, y, r] each). */
 export function generate(mapId, seed, w, craters = []) {
   w = Math.round(Math.min(MAX_W, Math.max(MIN_W, w)))
   const info = mapInfo(mapId)
-  const T = {w, h: H, seed, map: info.id, mat: new Uint8Array(w * H), burn: new Uint8Array(w * H), liquid: H - 50, ceiling: false, lava: false, falls: []}
+  const T = {w, h: H, seed, map: info.id, mat: new Uint8Array(w * H), burn: new Uint8Array(w * H), liquid: H - 50, ceiling: false, lava: false, falls: [], grav: 1, void: false, vent: null}
   GEN[info.id](T, rng(seed), noise(seed))
   // Nothing is left floating as single specks of decoration.
   for (const [x, y, r] of craters) carve(T, x, y, r)
