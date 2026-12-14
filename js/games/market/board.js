@@ -1,22 +1,23 @@
-// Market Town board: the square of 28 spaces round the town, drawn as SVG in a 1000×1000 box.
+// Market Town board: the square of 32 spaces round the town, drawn as SVG in a 1000×1000 box.
 // Space 0 (Market Cross) is the bottom-right corner; play runs clockwise: left along the
 // bottom, up the left side, right along the top, down the right side.
 import {SPACES, GROUPS, N} from "./rules.js"
 
 export const SIZE = 1000
 export const CORNER = 150
-const CELL = (SIZE - 2 * CORNER) / 6
+const PER = N / 4  // spaces to a side, counting one corner
+const CELL = (SIZE - 2 * CORNER) / (PER - 1)
 export const INNER = {x: CORNER, y: CORNER, w: SIZE - 2 * CORNER, h: SIZE - 2 * CORNER}
 
 /** Where space i sits: its box, and which edge of the board it is on. */
 export function cell(i) {
-  const side = Math.floor(i / 7)
-  const k = i % 7
+  const side = Math.floor(i / PER)
+  const k = i % PER
   if (k === 0) {
     const [x, y] = [[SIZE - CORNER, SIZE - CORNER], [0, SIZE - CORNER], [0, 0], [SIZE - CORNER, 0]][side]
     return {x, y, w: CORNER, h: CORNER, edge: "corner"}
   }
-  const off = CORNER + (6 - k) * CELL
+  const off = CORNER + (PER - 1 - k) * CELL
   const on = CORNER + (k - 1) * CELL
   switch (side) {
     case 0: return {x: off, y: SIZE - CORNER, w: CELL, h: CORNER, edge: "bottom"}
@@ -32,6 +33,7 @@ export const centreOf = i => {
 
 /* ---------- Pictures for each space (in a 60×60 box, stroked with currentColor) ---------- */
 
+const GATE = `<path d="M8 52V14h8v6h6v-6h16v6h6v-6h8v38z"/><path d="M20 52V36a10 10 0 0120 0v16"/><path d="M25 32v20M30 30v22M35 32v20M20 42h20"/>`
 const G = {
   "Bread stall": `<path d="M8 38c0-12 10-18 22-18s22 6 22 18v6H8z"/><path d="M20 26l-4 10M30 24v12M40 26l4 10"/>`,
   "Pie shop": `<path d="M6 34h48l-6 12H12z"/><path d="M8 34c2-10 12-14 22-14s20 4 22 14"/><path d="M18 26l6 8M30 22v12M42 26l-6 8"/>`,
@@ -53,6 +55,7 @@ const G = {
   "Goldsmith": `<circle cx="30" cy="36" r="14"/><circle cx="30" cy="36" r="9"/><path d="M24 22l6-12 6 12"/>`,
   "Moneylender": `<ellipse cx="30" cy="44" rx="16" ry="5"/><path d="M14 44v-6M46 44v-6"/><ellipse cx="30" cy="36" rx="16" ry="5"/><path d="M14 36v-6M46 36v-6"/><ellipse cx="30" cy="28" rx="16" ry="5"/><path d="M14 28v-6M46 28v-6"/><ellipse cx="30" cy="20" rx="16" ry="5"/>`,
   "Guildhall": `<path d="M8 26L30 8l22 18"/><path d="M12 24v26h36V24"/><path d="M18 50V34M26 50V34M34 50V34M42 50V34"/><path d="M8 50h44"/>`,
+  "South Gate": GATE, "West Gate": GATE, "North Gate": GATE, "East Gate": GATE,
   "Town Crier": `<path d="M18 40c2-4 2-14 4-18a8 8 0 0116 0c2 4 2 14 4 18z"/><path d="M14 40h32"/><path d="M26 44a4 4 0 008 0"/><path d="M30 14V8"/>`,
   "Bridge Toll": `<path d="M4 30h52"/><path d="M8 30v20M52 30v20"/><path d="M8 50c4-14 40-14 44 0"/><path d="M22 30V16h16v14"/><path d="M26 22h8"/>`,
   "Market Cross": `<path d="M30 6v32M20 16h20"/><path d="M14 38h32v6H14zM8 44h44v8H8z"/>`,
@@ -63,7 +66,9 @@ const G = {
 export const glyph = name => G[name] || ""
 
 /** The board's fixed parts: spaces, street colours, pictures, prices and corner names. */
-export function boardMarkup() {
+export const BAND = 24
+/** wash: also tint the whole space in its street colour. */
+export function boardMarkup({band: bw = BAND, wash = false} = {}) {
   let out = `<rect class="mk-bg" width="${SIZE}" height="${SIZE}" rx="18"/>` +
     `<rect class="mk-square" x="${INNER.x}" y="${INNER.y}" width="${INNER.w}" height="${INNER.h}"/>`
   for (let i = 0; i < N; i++) {
@@ -71,11 +76,12 @@ export function boardMarkup() {
     const c = cell(i)
     out += `<g class="mk-space ${sp.kind}" data-i="${i}">`
     out += `<rect class="mk-cell" x="${c.x}" y="${c.y}" width="${c.w}" height="${c.h}"/>`
-    if (sp.group) out += band(c, `mk-band t-${GROUPS[sp.group].tint}`, 24)
+    if (sp.group && wash) out += `<rect class="mk-wash t-${GROUPS[sp.group].tint}" x="${c.x}" y="${c.y}" width="${c.w}" height="${c.h}"/>`
+    if (sp.group) out += band(c, `mk-band t-${GROUPS[sp.group].tint}`, bw)
     const corner = c.edge === "corner"
     const s = corner ? 1.5 : 1.05
     const gx = c.x + c.w / 2 - 30 * s
-    const gy = c.y + c.h / 2 - 30 * s - (corner ? 10 : sp.price ? 8 : 0) + bandShift(c, sp.group ? 12 : 0)
+    const gy = c.y + c.h / 2 - 30 * s - (corner ? 10 : sp.price ? 8 : 0) + bandShift(c, sp.group ? bw / 2 : 0)
     out += `<g class="mk-glyph" transform="translate(${gx} ${gy}) scale(${s})">${glyph(sp.name)}</g>`
     if (sp.price) out += `<text class="mk-price" x="${c.x + c.w / 2}" y="${gy + 30 * s + 50}">${sp.price}</text>`
     if (corner) out += `<text class="mk-corner" x="${c.x + c.w / 2}" y="${c.y + c.h - 16}">${sp.name.replace(/^The /, "")}</text>`
@@ -112,10 +118,10 @@ export function ownershipMarkup(s) {
     for (let k = 0; k < s.level[i]; k++) {
       // Little houses on the street band.
       const along = c.edge === "bottom" || c.edge === "top"
-      const off = (k - (s.level[i] - 1) / 2) * 34
+      const off = (k - (s.level[i] - 1) / 2) * 30
       const bx = along ? c.x + c.w / 2 + off : c.edge === "left" ? c.x + c.w - 14 : c.x + 14
       const by = along ? (c.edge === "bottom" ? c.y + 14 : c.y + c.h - 14) : c.y + c.h / 2 + off
-      out += `<path class="mk-house" d="M${bx - 14} ${by + 12}v-13l14-12 14 12v13z"/>`
+      out += `<path class="mk-house" d="M${bx - 13} ${by + 11}v-12l13-11 13 11v12z"/>`
     }
   }
   return out

@@ -14,7 +14,8 @@ const crowns = n => `${n} crown${Math.abs(n) === 1 ? "" : "s"}`
 
 const isSeed = x => Number.isInteger(x) && x >= 0 && x < 2 ** 32
 function stateOf(saved) {
-  if (!saved || !isSeed(saved.seed) || !Array.isArray(saved.actions) || saved.actions.length > 5000) throw new Error("bad market game")
+  // Version 2 is the 32-space board; games from the first, smaller board can't be replayed on it.
+  if (!saved || saved.v !== 2 || !isSeed(saved.seed) || !Array.isArray(saved.actions) || saved.actions.length > 5000) throw new Error("bad market game")
   return R.replay(saved.seed, saved.actions)
 }
 const newSeed = () => (Math.random() * 2 ** 32) >>> 0
@@ -42,16 +43,19 @@ function thumbnail(saved) {
 }
 
 function describe(saved) {
-  const s = safeState(saved)
-  return {plies: saved && Array.isArray(saved.actions) ? saved.actions.length : 0, turn: R.actor(s)}
+  try {
+    return {plies: saved.actions.length, turn: R.actor(stateOf(saved))}
+  } catch (e) {
+    return {plies: 0, turn: "r"}
+  }
 }
 
 function preview() {
   const s = R.newState(7)
-  Object.assign(s.owner, {1: "r", 3: "r", 4: "r", 8: "y", 12: "y", 19: "r", 25: "y"})
+  Object.assign(s.owner, {1: "r", 3: "r", 5: "r", 4: "y", 12: "y", 9: "y", 21: "r", 22: "r", 29: "y"})
   s.level[1] = 2
   s.level[3] = 1
-  s.pos = {r: 11, y: 22}
+  s.pos = {r: 14, y: 26}
   return miniBoard(s, "preview")
 }
 
@@ -59,8 +63,41 @@ function preview() {
 
 const PIPS = {1: [[0, 0]], 2: [[-1, -1], [1, 1]], 3: [[-1, -1], [0, 0], [1, 1]], 4: [[-1, -1], [1, -1], [-1, 1], [1, 1]],
   5: [[-1, -1], [1, -1], [0, 0], [-1, 1], [1, 1]], 6: [[-1, -1], [1, -1], [-1, 0], [1, 0], [-1, 1], [1, 1]]}
-const dieSvg = n => `<svg class="mk-die" viewBox="-30 -30 60 60" aria-label="${n}"><rect x="-27" y="-27" width="54" height="54" rx="10"/>` +
-  PIPS[n].map(([x, y]) => `<circle cx="${x * 14}" cy="${y * 14}" r="5.5"/>`).join("") + `</svg>`
+const pips = n => `<svg viewBox="-30 -30 60 60" aria-hidden="true">${PIPS[n].map(([x, y]) => `<circle cx="${x * 15}" cy="${y * 15}" r="6"/>`).join("")}</svg>`
+// A die is a cube of six faces (opposite faces add up to 7). Each face is turned out from the
+// middle; turning the cube by the opposite of a face's turn brings that face to the front.
+const FACES = {1: [0, 0], 6: [0, 180], 3: [0, 90], 4: [0, -90], 2: [90, 0], 5: [-90, 0]}  // [rotateX, rotateY]
+const cubeTurn = (n, tilt, spinX = 0, spinY = 0) => `rotateZ(${tilt}deg) rotateX(${-FACES[n][0] + spinX}deg) rotateY(${-FACES[n][1] + spinY}deg)`
+const dieCube = (n, tilt) => `<div class="mk-die" role="img" aria-label="${n}"><div class="mk-cube" style="transform:${cubeTurn(n, tilt)}">` +
+  Object.entries(FACES).map(([f, [x, y]]) => `<div class="mk-face" style="transform:rotateY(${y}deg) rotateX(${x}deg) translateZ(var(--half))">${pips(f)}</div>`).join("") +
+  `</div></div>`
+// A small fixed lean for each roll, so the dice don't sit square but don't twitch on redraws either.
+const leanOf = (n, k) => ((n * 37 + k * 23) % 19) - 9
+
+/** Throw the dice in, tumbling, and settle them on their numbers. */
+function rollDice(box, dice, n, play) {
+  const dies = [...box.querySelectorAll(".mk-die")]
+  const turns = dies.map((die, k) => {
+    const cube = die.querySelector(".mk-cube")
+    const spin = () => (Math.random() < 0.5 ? -1 : 1) * 360 * (2 + Math.floor(Math.random() * 2))
+    const from = cubeTurn(dice[k], leanOf(n, k) - 90 + Math.random() * 180, spin(), spin())
+    const to = cubeTurn(dice[k], leanOf(n, k))
+    const delay = k * 70
+    const dx = k ? 1 : -1
+    return Promise.all([
+      animate(die, [
+        {transform: `translate(${-220 + dx * 30}%, 170%) scale(1.6)`, offset: 0},
+        {transform: `translate(${-40 + dx * 10}%, -35%) scale(1.25)`, offset: 0.42},
+        {transform: "translate(0, 0) scale(1)", offset: 0.66},
+        {transform: "translate(6%, -10%) scale(1.04)", offset: 0.8},
+        {transform: "translate(0, 0) scale(1)", offset: 1},
+      ], {duration: 1050, delay, easing: "ease-out", fill: "backwards"}),
+      animate(cube, [{transform: from}, {transform: to}], {duration: 1050, delay, easing: "cubic-bezier(.15,.6,.25,1)", fill: "backwards"}),
+    ])
+  })
+  setTimeout(() => play("dice"), 640)
+  return Promise.all(turns)
+}
 
 /* ---------- The game ---------- */
 
@@ -224,8 +261,9 @@ function create(el, api) {
     for (const e of s.events) {
       if (gen !== anim) return
       if (e.dice) {
-        api.play("dice")
-        await wait(reduced ? 0 : 380)
+        if (reduced) api.play("dice")
+        else await rollDice(centre, e.dice, s.n, api.play)
+        await wait(reduced ? 0 : 150)
       }
       if (e.move) {
         const tok = tokens[e.move]
@@ -308,6 +346,9 @@ function create(el, api) {
       rows = `<table class="mk-rents"><tr><td>Rent</td><td>${r(0)}</td></tr><tr><td>Whole street</td><td>${r(0) * 2}</td></tr>` +
         [1, 2, 3].map(l => `<tr${o && s.level[i] === l ? ` class="on"` : ""}><td>${"⌂".repeat(l)} upgrade${l > 1 ? "s" : ""}</td><td>${r(l)}</td></tr>`).join("") +
         `</table><p class="mk-small">Upgrade ${R.buildCost(i)} · pawn for ${R.pawnValue(i)}</p>`
+    } else if (sp.kind === "gate") {
+      rows = `<table class="mk-rents">${R.GATE_RENT.map((r, k) => `<tr><td>Owner has ${k + 1} gate${k ? "s" : ""}</td><td>${r}</td></tr>`).join("")}</table>` +
+        `<p class="mk-small">Pawn for ${R.pawnValue(i)}</p>`
     } else if (sp.kind === "mill") {
       rows = `<p class="mk-small">Rent: twice the dice, or five times the dice if one merchant owns both mills.</p>`
     } else {
@@ -361,7 +402,7 @@ function create(el, api) {
     else if (picked != null && !busy) body = spaceDetail(picked)
     else {
       const {lines, card} = story()
-      const dice = s.dice ? `<div class="mk-dice">${dieSvg(s.dice[0])}${dieSvg(s.dice[1])}</div>` : ""
+      const dice = s.dice ? `<div class="mk-dice">${dieCube(s.dice[0], leanOf(s.n, 0))}${dieCube(s.dice[1], leanOf(s.n, 1))}</div>` : ""
       let prompt = ""
       let btns = ""
       const b = (t, label, cls = "") => `<button type="button" class="${cls}" data-do="${t}"${R.check(s, {t}) ? " disabled" : ""}>${label}</button>`
@@ -438,7 +479,7 @@ function create(el, api) {
       picked = null
       trade = null
     },
-    save: () => ({seed, actions: actions.map(a => JSON.parse(JSON.stringify(a)))}),
+    save: () => ({v: 2, seed, actions: actions.map(a => JSON.parse(JSON.stringify(a)))}),
     turn: () => R.actor(s),
     plies: () => actions.length,
     undo() {

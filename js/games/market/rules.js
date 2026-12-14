@@ -8,10 +8,9 @@
 
 export const SIDES = ["r", "y"]
 export const ROUNDS = 20
-export const START_CASH = 150
-export const PASS_BONUS = 20
+export const START_CASH = 170
+export const PASS_BONUS = 25
 export const MAX_LEVEL = 3
-export const N = 28
 export const other = s => (s === "r" ? "y" : "r")
 
 /** Streets: a full set doubles the rent and lets you build. build: cost of one upgrade. */
@@ -25,38 +24,49 @@ export const GROUPS = {
 }
 
 const trade = (name, group, price) => ({kind: "trade", name, group, price})
+const gate = name => ({kind: "gate", name, price: 25})
+const crier = {kind: "crier", name: "Town Crier"}
+// 32 spaces, 8 to a side; corners at 0, 8, 16 and 24, a city gate in the middle of each side.
 export const SPACES = [
   {kind: "cross", name: "Market Cross"},
   trade("Bread stall", "bakers", 12),
-  {kind: "crier", name: "Town Crier"},
+  crier,
   trade("Pie shop", "bakers", 12),
+  gate("South Gate"),
   trade("Bakehouse", "bakers", 14),
-  {kind: "mill", name: "Watermill", price: 30},
+  {kind: "toll", name: "Bridge Toll"},
   trade("Cobbler", "tanners", 18),
   {kind: "stocks", name: "The Stocks"},
   trade("Tannery", "tanners", 18),
+  {kind: "mill", name: "Watermill", price: 30},
   trade("Saddler", "tanners", 20),
-  {kind: "toll", name: "Bridge Toll"},
+  gate("West Gate"),
   trade("Farrier", "smiths", 22),
   trade("Blacksmith", "smiths", 22),
   trade("Armourer", "smiths", 24),
   {kind: "fair", name: "Fair Green"},
   trade("Dyer", "weavers", 26),
-  {kind: "crier", name: "Town Crier"},
+  crier,
   trade("Weaver", "weavers", 26),
+  gate("North Gate"),
   trade("Tailor", "weavers", 28),
   {kind: "mill", name: "Windmill", price: 30},
   trade("Alehouse", "brewers", 30),
   {kind: "sheriff", name: "Sheriff"},
   trade("Brewery", "brewers", 30),
   trade("Inn", "brewers", 32),
-  {kind: "crier", name: "Town Crier"},
+  crier,
+  gate("East Gate"),
   trade("Goldsmith", "guild", 35),
   trade("Moneylender", "guild", 35),
   trade("Guildhall", "guild", 40),
 ]
+export const N = SPACES.length
 export const STOCKS = SPACES.findIndex(s => s.kind === "stocks")
-export const ownable = i => SPACES[i] && (SPACES[i].kind === "trade" || SPACES[i].kind === "mill")
+export const ownable = i => SPACES[i] && ["trade", "mill", "gate"].includes(SPACES[i].kind)
+const GUILDHALL = SPACES.findIndex(s => s.name === "Guildhall")
+/** Rent at a city gate, by how many gates the owner holds. */
+export const GATE_RENT = [4, 8, 16, 30]
 export const groupOf = g => SPACES.map((s, i) => i).filter(i => SPACES[i].group === g)
 
 // Rent by upgrade level, as a share of the price.
@@ -71,12 +81,13 @@ export const CARDS = [
   {text: "Your cart loses a wheel. Pay 8 crowns to the Fair Green.", pay: 8},
   {text: "A pilgrim buys your wares. Collect 10 crowns from your rival.", fromRival: 10},
   {text: "You lose a wager at the inn. Pay your rival 10 crowns.", toRival: 10},
-  {text: "Walk to the Market Cross and collect 20 crowns.", goto: 0},
-  {text: "Ride to the nearest mill.", nearestMill: true},
+  {text: `Walk to the Market Cross and collect ${PASS_BONUS} crowns.`, goto: 0},
+  {text: "Ride to the nearest mill.", nearest: "mill"},
+  {text: "Take the road to the nearest city gate.", nearest: "gate"},
   {text: "The sheriff's men march you to the stocks.", stocks: true},
   {text: "Repairs: pay 3 crowns for each upgrade you own.", repairs: 3},
   {text: "Go back three spaces.", back: 3},
-  {text: "You are summoned to the Guildhall.", goto: 27},
+  {text: "You are summoned to the Guildhall.", goto: GUILDHALL},
   {text: "You find a purse on the road. Collect 12 crowns.", gain: 12},
   {text: "Tithe: pay a tenth of your crowns to the Fair Green.", tithe: true},
 ]
@@ -148,6 +159,7 @@ export function rentFor(s, i, diceTotal) {
   const sp = SPACES[i]
   const o = s.owner[i]
   if (!o || s.pawned[i]) return 0
+  if (sp.kind === "gate") return GATE_RENT[SPACES.filter((x, j) => x.kind === "gate" && s.owner[j] === o).length - 1]
   if (sp.kind === "mill") {
     const mills = SPACES.filter((x, j) => x.kind === "mill" && s.owner[j] === o).length
     return diceTotal * (mills === 2 ? 5 : 2)
@@ -239,12 +251,12 @@ function land(s, side, depth = 0) {
       if (c.stocks) toStocks(s, side)
       if (c.goto != null) moveTo(s, side, c.goto)
       if (c.back) moveTo(s, side, (s.pos[side] - c.back + N) % N, {bonus: false})
-      if (c.nearestMill) {
+      if (c.nearest) {
         let j = s.pos[side]
-        do j = (j + 1) % N; while (SPACES[j].kind !== "mill")
+        do j = (j + 1) % N; while (SPACES[j].kind !== c.nearest)
         moveTo(s, side, j)
       }
-      if ((c.goto != null || c.back || c.nearestMill) && depth < 2) land(s, side, depth + 1)
+      if ((c.goto != null || c.back || c.nearest) && depth < 2) land(s, side, depth + 1)
       break
     }
     default:
@@ -294,7 +306,7 @@ export function check(s, a) {
     case "offer": {
       if (p) return "Not now"
       const side = (d, who) => d && Number.isInteger(d.cash) && d.cash >= 0 && d.cash <= Math.max(0, s.cash[who]) && Array.isArray(d.spaces) &&
-        d.spaces.every(i => Number.isInteger(i) && ownable(i) && s.owner[i] === who && (SPACES[i].kind === "mill" || groupOf(SPACES[i].group).every(j => s.level[j] === 0)))
+        d.spaces.every(i => Number.isInteger(i) && ownable(i) && s.owner[i] === who && (SPACES[i].kind !== "trade" || groupOf(SPACES[i].group).every(j => s.level[j] === 0)))
       if (!side(a.give, me) || !side(a.get, other(me))) return "That offer doesn't work"
       if (!a.give.cash && !a.get.cash && !a.give.spaces.length && !a.get.spaces.length) return "Offer something"
       return null

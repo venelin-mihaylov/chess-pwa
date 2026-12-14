@@ -23,7 +23,8 @@ Moles lives in `js/games/moles.js` (the game loop, turns, weapons, physics and t
 (particles and weather), `hud.js` (labels, aim, top panel), `weapons.js`, `rules.js` (numbers, names, lines) and
 `check.js` (cleaning data from the other phone). All its art is drawn in code.
 
-Market Town: roll two dice, walk the 28 spaces round the square and buy the trades you land on. A trade you turn down is
+Market Town: roll two dice, walk the 32 spaces round the square and buy the trades you land on. Besides the six streets
+there are four city gates, whose rent grows with how many you own, and two mills, whose rent follows the dice. A trade you turn down is
 offered to your rival at the same price. Landing on a rival's trade costs rent; owning a whole street doubles it and lets
 you build up to three upgrades. Pawn trades or sell upgrades to pay debts, haggle with crowns and trades, and mind the
 town crier's cards, the bridge toll, the sheriff and the stocks. After 20 rounds the merchant worth more wins, unless one

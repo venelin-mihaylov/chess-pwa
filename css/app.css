@@ -1094,12 +1094,21 @@ svg.moles .mo-eye { fill: var(--mo-eye); }
 .mk-centre h3 { margin: 0; font: 600 1.35em var(--display); }
 .mk-centre h4 { margin: 0 0 0.2em; font-size: 0.95em; }
 .mk-head { display: flex; justify-content: space-between; width: 100%; font-weight: 650; opacity: 0.8; }
-.mk-dice { display: flex; gap: 0.6em; }
-.mk-die { width: 2.6em; height: 2.6em; }
-.mk-die rect { fill: #fbf8f1; stroke: #2b251e; stroke-width: 3; }
-.mk-die circle { fill: #2b251e; }
-:root[data-board="midnight"] .mk-die rect { fill: #000; stroke: #fff; }
-:root[data-board="midnight"] .mk-die circle { fill: #fff; }
+/* Dice: CSS cubes, so a roll can tumble in 3D. */
+.mk-dice { display: flex; gap: 1.1em; padding: 0.3em 0; perspective: 14em; --die: 2.7em; --half: calc(var(--die) / 2); }
+.mk-die { width: var(--die); height: var(--die); transform-style: preserve-3d; }
+.mk-cube { position: relative; width: 100%; height: 100%; transform-style: preserve-3d; }
+.mk-face {
+  position: absolute; inset: 0;
+  border-radius: 18%;
+  background: #fbf8f1;
+  box-shadow: inset 0 0 0 0.09em #2b251e, inset 0 -0.18em 0.3em rgba(60, 40, 20, 0.18);
+  backface-visibility: hidden;
+}
+.mk-face svg { display: block; width: 100%; height: 100%; }
+.mk-face circle { fill: #2b251e; }
+:root[data-board="midnight"] .mk-face { background: #000; box-shadow: inset 0 0 0 0.1em #fff; }
+:root[data-board="midnight"] .mk-face circle { fill: #fff; }
 .mk-card {
   margin: 0; padding: 0.5em 0.8em;
   border: 1.5px solid currentColor; border-radius: 8px;

@@ -250,7 +250,7 @@ test("market: a trade turned down is offered to the rival, and rent doubles on a
   assert.equal(s.owner[1], "y")
   assert.equal(s.cash.y, Mk.START_CASH - 12)
   assert.equal(Mk.rentFor(s, 1, 7), Mk.rentAt(12, 0))
-  s.owner[3] = s.owner[4] = "y"
+  s.owner[3] = s.owner[5] = "y"
   assert.equal(Mk.rentFor(s, 1, 7), Mk.rentAt(12, 0) * 2)
   s.pawned[1] = true
   assert.equal(Mk.rentFor(s, 1, 7), 0)
@@ -260,13 +260,13 @@ test("market: building needs the whole street; trades move crowns and trades", (
   const s = Mk.newState(2)
   s.owner[1] = s.owner[3] = "r"
   assert.match(Mk.check(s, {t: "build", s: 1}), /whole street/)
-  s.owner[4] = "y"
-  const offer = {t: "offer", give: {cash: 30, spaces: []}, get: {cash: 0, spaces: [4]}}
+  s.owner[5] = "y"
+  const offer = {t: "offer", give: {cash: 30, spaces: []}, get: {cash: 0, spaces: [5]}}
   assert.equal(Mk.check(s, offer), null)
   Mk.apply(s, offer)
   assert.equal(Mk.actor(s), "y")
   Mk.apply(s, {t: "accept"})
-  assert.equal(s.owner[4], "r")
+  assert.equal(s.owner[5], "r")
   assert.equal(s.cash.r, Mk.START_CASH - 30)
   assert.equal(s.cash.y, Mk.START_CASH + 30)
   assert.equal(Mk.check(s, {t: "build", s: 1}), null)
@@ -275,6 +275,24 @@ test("market: building needs the whole street; trades move crowns and trades", (
   // A built-up street can't be traded or pawned.
   assert.ok(Mk.check(s, {t: "offer", give: {cash: 0, spaces: [3]}, get: {cash: 5, spaces: []}}))
   assert.ok(Mk.check(s, {t: "pawn", s: 3}))
+})
+
+test("market: gate rent grows with the gates owned; mill rent follows the dice", () => {
+  const s = Mk.newState(4)
+  const gates = Mk.SPACES.map((x, i) => i).filter(i => Mk.SPACES[i].kind === "gate")
+  const mills = Mk.SPACES.map((x, i) => i).filter(i => Mk.SPACES[i].kind === "mill")
+  assert.equal(gates.length, 4)
+  assert.equal(mills.length, 2)
+  gates.forEach((g, k) => {
+    s.owner[g] = "y"
+    assert.equal(Mk.rentFor(s, gates[0], 7), Mk.GATE_RENT[k])
+  })
+  s.owner[mills[0]] = "r"
+  assert.equal(Mk.rentFor(s, mills[0], 9), 18)
+  s.owner[mills[1]] = "r"
+  assert.equal(Mk.rentFor(s, mills[0], 9), 45)
+  // Gates and mills can be traded and pawned like trades.
+  assert.equal(Mk.check(s, {t: "offer", give: {cash: 0, spaces: [mills[0]]}, get: {cash: 0, spaces: [gates[1]]}}), null)
 })
 
 test("market: the stocks cost a turn, debts must be paid, and the game ends after the last round", () => {
