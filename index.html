@@ -171,6 +171,45 @@
 </div>
 
 <!-- Menu -->
+<dialog class="sheet" id="dlg-link">
+  <div class="sheet-body">
+    <header class="sheet-head">
+      <h2>Play on two phones</h2>
+      <button type="button" class="icon-btn" id="link-close" aria-label="Close">✕</button>
+    </header>
+    <section data-step="start" class="link-step">
+      <p class="link-lead">Each player uses their own phone. Both need to be on the same Wi-Fi, or one phone shares a hotspot and the other joins it. No internet is needed.</p>
+      <div class="link-choices">
+        <button type="button" class="primary" id="link-host"><b>Start</b><small>Show a code</small></button>
+        <button type="button" class="ghost" id="link-join"><b>Join</b><small>Scan a code</small></button>
+      </div>
+    </section>
+    <section data-step="host" class="link-step link-pair" hidden>
+      <figure>
+        <div class="link-qr" id="link-qr"></div>
+        <figcaption>1. Scan this with the other phone.</figcaption>
+      </figure>
+      <figure>
+        <div class="link-cam"><video id="link-host-video" playsinline muted></video></div>
+        <figcaption>2. Then scan the code it shows.</figcaption>
+      </figure>
+    </section>
+    <section data-step="scan" class="link-step" hidden>
+      <figure>
+        <div class="link-cam"><video id="link-join-video" playsinline muted></video></div>
+        <figcaption>Point the camera at the code on the other phone.</figcaption>
+      </figure>
+    </section>
+    <section data-step="reply" class="link-step" hidden>
+      <figure>
+        <div class="link-qr" id="link-reply-qr"></div>
+        <figcaption>Now let the other phone scan this.</figcaption>
+      </figure>
+    </section>
+    <p class="link-status" id="link-status" role="status"></p>
+  </div>
+</dialog>
+
 <dialog class="sheet" id="dlg-menu">
   <form method="dialog" class="sheet-body">
     <header class="sheet-head">
@@ -183,6 +222,7 @@
       <button type="button" class="menu-item" data-action="resign">Resign</button>
       <button type="button" class="menu-item" data-action="flip">Flip board</button>
       <button type="button" class="menu-item" data-action="copy">Copy moves (PGN)</button>
+      <button type="button" class="menu-item" data-action="link">Play on two phones</button>
       <button type="button" class="menu-item danger" data-action="reset-score">Reset score</button>
     </div>
     <h3>Display</h3>

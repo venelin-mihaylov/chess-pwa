@@ -17,6 +17,7 @@
 import {play, unlockAudio, setSoundEnabled} from "./sounds.js"
 import {$, load, store, toast, confirmDialog, formatScore, closeOnBackdrop} from "./common.js"
 import {prefs, savePrefs, gamePrefs, applyTheme, setupThemePicker} from "./theme.js"
+import {setupLink} from "./netplay.js"
 
 const LOW_MS = 20000
 
@@ -57,6 +58,11 @@ export function runGame(G) {
   let lastSave = 0
   let lowWarned = {}
   let overlayDismissed = false
+  // Two-phone play: which player (0/1) this phone is, and whether a change came from the other phone.
+  let linked = false
+  let myIndex = 0
+  let applyingRemote = false
+  let greeted = false
 
   function newGameState(tc, first) {
     return {
@@ -78,6 +84,10 @@ export function runGame(G) {
         showResultOverlay()
         return false
       }
+      if (!paused && notMyTurn()) {
+        waitToast()
+        return false
+      }
       return !paused
     },
     /** Is the game live (not over, not paused)? */
@@ -89,7 +99,7 @@ export function runGame(G) {
      * Handles the clocks, game end, score and autosave around it.
      */
     commit(apply) {
-      if (game.result || paused) return false
+      if (game.result || paused || notMyTurn()) return false
       tick() // charge the time since the last clock tick to the mover
       if (game.result) return false // their flag fell in that last slice
       const mover = ctl.turn()
@@ -102,6 +112,7 @@ export function runGame(G) {
       if (st) finishGame(st.winner, st.reason)
       render()
       saveCurrent()
+      broadcast()
       return true
     },
     play,
@@ -180,6 +191,7 @@ export function runGame(G) {
     saveCurrent()
     setTimeout(() => play("end"), 180)
     render()
+    broadcast()
   }
 
   function revertResult() {
@@ -206,6 +218,7 @@ export function runGame(G) {
       if (reason === "resign" || reason === "agreement") {
         render()
         saveCurrent()
+        broadcast("undo")
         toast("Result taken back")
         return
       }
@@ -222,6 +235,7 @@ export function runGame(G) {
     ctl.sync(true)
     render()
     saveCurrent()
+    broadcast("undo")
   }
 
   /* ---------- Clock ---------- */
@@ -256,12 +270,14 @@ export function runGame(G) {
     lastTick = performance.now()
     render()
     saveCurrent()
+    broadcast()
   }
 
   document.addEventListener("visibilitychange", () => {
     lastTick = performance.now()
     if (document.hidden) {
-      if (clockStarted() && !game.result) {
+      // With two phones the other player is still there: leave the clock to them.
+      if (clockStarted() && !game.result && !linked) {
         paused = true
         render()
       }
@@ -273,10 +289,13 @@ export function runGame(G) {
   /* ---------- Rendering ---------- */
 
   const panels = {top: $("#panel-top"), bottom: $("#panel-bottom")}
-  const panelSide = which => (which === "bottom" ? ctl.orientation() : other(ctl.orientation()))
+  // With two phones, each phone shows its own player at the bottom.
+  const bottomSide = () => (linked ? mySide() : ctl.orientation())
+  const panelSide = which => (which === "bottom" ? bottomSide() : other(bottomSide()))
 
   function render() {
     for (const which of ["top", "bottom"]) renderPanel(panels[which], panelSide(which))
+    app.classList.toggle("linked", linked)
     renderClocks()
     app.classList.toggle("paused", paused)
     const pauseBtn = $("#btn-pause")
@@ -292,6 +311,7 @@ export function runGame(G) {
     el.querySelector(".name").textContent = playerName(side)
     el.querySelector(".score").textContent = formatScore(match.score[playerIndex(side)])
     el.classList.toggle("to-move", !game.result && ctl.turn() === side)
+    el.classList.toggle("remote", linked && side !== mySide())
     el.classList.toggle("no-clock", !hasClock())
     ctl.info(side, el.querySelector(".captured"))
   }
@@ -388,8 +408,8 @@ export function runGame(G) {
   }
 
   function applyRotation(animated = true) {
-    const faceToFace = prefs.table && !app.classList.contains("landscape")
-    app.classList.toggle("table", prefs.table)
+    const faceToFace = prefs.table && !linked && !app.classList.contains("landscape")
+    app.classList.toggle("table", prefs.table && !linked)
     if (ctl.applyTable) ctl.applyTable(faceToFace, panelSide("top"), animated)
   }
 
@@ -427,6 +447,7 @@ export function runGame(G) {
     const live = !game.result && ctl.plies() > 0
     menuBtn("draw").disabled = !live
     menuBtn("resign").disabled = !live
+    menuBtn("link").textContent = linked ? "Disconnect other phone" : "Play on two phones"
     dlgMenu.showModal()
   })
 
@@ -439,11 +460,15 @@ export function runGame(G) {
     if (a === "new") openNewGame()
     else if (a === "home") goHome()
     else if (a === "draw") {
+      if (linked) {
+        link.send({t: "draw?"})
+        toast(`Draw offered to ${playerName(other(mySide()))}`)
       // The clock keeps running behind the confirm sheet, so re-check the game afterwards.
-      if (await confirmDialog("Both players agree to a draw?", "Draw") && !game.result) finishGame(null, "agreement")
+      } else if (await confirmDialog("Both players agree to a draw?", "Draw") && !game.result) finishGame(null, "agreement")
     } else if (a === "resign") {
-      const c = ctl.turn()
-      if (await confirmDialog(`${playerName(c)} (${sideName(c)}) resigns?`, "Resign") && !game.result && ctl.turn() === c) finishGame(other(c), "resign")
+      // With two phones, this phone's player resigns, whoever is to move.
+      const c = linked ? mySide() : ctl.turn()
+      if (await confirmDialog(`${playerName(c)} (${sideName(c)}) resigns?`, "Resign") && !game.result && (linked || ctl.turn() === c)) finishGame(other(c), "resign")
     } else if (a === "flip") {
       gp.orientation = other(ctl.orientation())
       savePrefs()
@@ -451,11 +476,16 @@ export function runGame(G) {
       render()
       applyRotation(false)
     } else if (a === "copy") copyMoves()
+    else if (a === "link") {
+      if (!linked) link.open()
+      else if (await confirmDialog("Disconnect the other phone? The game stays saved on both.", "Disconnect")) link.disconnect()
+    }
     else if (a === "reset-score") {
       if (await confirmDialog("Set both scores back to 0?", "Reset")) {
         match.score = [0, 0]
         saveMatch()
         render()
+        broadcast()
       }
     }
   })
@@ -583,6 +613,8 @@ export function runGame(G) {
     ctl.sync(true)
     render()
     saveCurrent()
+    broadcast("new")
+    faceMySide(true)
   }
 
   /* ---------- Snapshots ---------- */
@@ -669,8 +701,131 @@ export function runGame(G) {
     render()
     applyRotation(false)
     saveCurrent()
+    broadcast("snapshot")
+    faceMySide(true)
     toast("Snapshot resumed")
   }
+
+  /* ---------- Two phones ---------- */
+
+  // The phone that showed the first code is player 1 (match.names[0]), the other player 2.
+  // Sides follow the players, so they swap between games as usual. After any change, the
+  // phone that made it sends the whole game; the other phone takes it as it is.
+  function mySide() {
+    return playerIndex(S0) === myIndex ? S0 : S1
+  }
+  function notMyTurn() {
+    return linked && ctl.turn() !== mySide()
+  }
+  let lastWaitToast = 0
+  function waitToast() {
+    if (performance.now() - lastWaitToast < 2500) return
+    lastWaitToast = performance.now()
+    toast(`${playerName(ctl.turn())} is playing on the other phone`)
+  }
+
+  // why: "undo", "new" or "snapshot" when the other phone should say what happened.
+  let sendQueued = false
+  let sendWhy = ""
+  function broadcast(why = "") {
+    if (!linked || applyingRemote) return
+    sendWhy = why || sendWhy
+    if (sendQueued) return
+    sendQueued = true
+    queueMicrotask(() => {
+      sendQueued = false
+      const w = sendWhy
+      sendWhy = ""
+      if (linked) link.send({t: "state", game: G.id, data: serializeGame(), names: match.names, score: match.score, paused, why: w})
+    })
+  }
+
+  // Turn the board so this phone's pieces are at the bottom, then redraw the position.
+  // Queued, so a turn never races a position change.
+  let boardQueue = Promise.resolve()
+  const needsTurn = () => features.flip && ctl.orientation() !== mySide()
+  function faceMySide(animated) {
+    boardQueue = boardQueue.then(async () => {
+      if (!linked || !needsTurn()) return
+      await ctl.setOrientation(mySide(), animated)
+      ctl.sync(false)
+      render()
+      applyRotation(false)
+    }).catch(() => {})
+    return boardQueue
+  }
+
+  function applyRemote(m) {
+    if (m.game !== G.id || !m.data) return
+    const plies = ctl.plies()
+    const hadResult = !!game.result
+    const backup = serializeGame()
+    ctl.abortInput()
+    applyingRemote = true
+    try {
+      restoreGame(m.data)
+    } catch (e) {
+      restoreGame(backup)
+      applyingRemote = false
+      toast("The other phone sent a game this one can't open")
+      return
+    }
+    match.names = [...m.names]
+    match.score = [...m.score]
+    saveMatch()
+    paused = !!m.paused
+    lastTick = performance.now()
+    overlayDismissed = false
+    if (needsTurn()) faceMySide(false)
+    else ctl.sync(true)
+    render()
+    saveCurrent()
+    applyingRemote = false
+    const by = playerName(other(mySide()))
+    if (game.result && !hadResult) setTimeout(() => play("end"), 180)
+    else if (m.why === "new") toast(`${by} started a new game. You play ${sideName(mySide())}.`)
+    else if (m.why === "snapshot") toast(`${by} opened a saved game`)
+    else if (m.why === "undo") toast(`${by} took back a move`)
+    else if (ctl.plies() !== plies) play("move")
+  }
+
+  const link = setupLink({
+    game: G.id,
+    onOpen(role) {
+      linked = true
+      myIndex = role === "host" ? 0 : 1
+      paused = false
+      greeted = role === "host"
+      if (role === "host") {
+        broadcast()
+        toast(`Connected. You play ${sideName(mySide())}.`)
+        faceMySide(true)
+      }
+      applyRotation(false)
+      render()
+    },
+    onMessage(m) {
+      if (m.t === "state") {
+        applyRemote(m)
+        if (!greeted) {
+          greeted = true
+          toast(`Connected. You play ${sideName(mySide())}.`)
+        }
+      } else if (m.t === "draw?") {
+        confirmDialog(`${playerName(other(mySide()))} offers a draw. Accept?`, "Accept").then(ok => {
+          if (ok && !game.result) finishGame(null, "agreement")
+          else link.send({t: "draw-no"})
+        })
+      } else if (m.t === "draw-no") toast("Draw declined")
+    },
+    onClose() {
+      if (!linked) return
+      linked = false
+      toast("Disconnected. The game is saved on both phones.", 3500)
+      applyRotation(false)
+      render()
+    },
+  })
 
   /* ---------- Toolbar & keys ---------- */
 

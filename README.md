@@ -12,12 +12,23 @@ Built on:
 - Staunty piece set from lichess (CC BY-NC-SA 4.0, so non-commercial use only)
 - Outline pieces on the Midnight board: lichess cburnett set (Colin M.L. Burnett, GPLv2+) redrawn as line art
 - Fraunces font (SIL OFL)
+- [qrcode-generator](https://github.com/kazuhikoarase/qrcode-generator) 2.0.4 (MIT): QR codes for pairing two phones
+- [jsQR](https://github.com/cozmo/jsQR) 1.4.0 (Apache-2.0): reads QR codes from the camera where the browser has no built-in detector
 
 Reversi and Connect Four rules and the air hockey physics are small and written here (`js/games/`), with tests:
 `node tools/test-rules.mjs`. Air hockey and Moles run in their own full-screen view (`js/arena.js`) instead of the turn-based shell.
 Moles lives in `js/games/moles.js` and `js/games/moles/` (terrain, map art, characters, weapons); all its art is drawn in code.
 
 Sounds are synthesized with Web Audio, so there are no audio files.
+
+## Two phones
+
+Chess, checkers, reversi and Connect Four can also be played with one phone each (Menu, then "Play on two phones").
+The phones talk directly over a WebRTC data channel (`js/netplay.js`), with no server and no internet: they only need
+the same Wi-Fi, or one phone's hotspot. To pair, one phone shows a QR code. The other phone scans it, in the app or with its
+own camera app, since the code is a link. That phone then shows a reply code, which the first phone scans back.
+The codes carry only the connection details (ICE credentials, DTLS fingerprint, local addresses). After every change, the
+phone that made it sends the whole game, and the other phone shows it as it is.
 
 ## Run locally
 

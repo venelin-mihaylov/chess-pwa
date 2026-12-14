@@ -5,6 +5,7 @@ import * as R from "../js/games/reversi.js"
 import * as C from "../js/games/connect4.js"
 import * as H from "../js/games/airhockey.js"
 import * as K from "../js/games/moles/terrain.js"
+import {packDesc, unpackDesc, qrSvg} from "../js/netplay.js"
 
 let n = 0
 const test = (name, fn) => { fn(); n++; console.log("ok -", name) }
@@ -178,6 +179,31 @@ test("moles: every map fits four moles a side on dry land with room to stand", (
       }
     }
   }
+})
+
+test("two-phone codes keep everything a connection needs", () => {
+  const sdp = [
+    "v=0", "o=- 1 2 IN IP4 127.0.0.1", "s=-", "t=0 0", "a=group:BUNDLE 0",
+    "m=application 9 UDP/DTLS/SCTP webrtc-datachannel", "c=IN IP4 0.0.0.0",
+    "a=candidate:1 1 udp 2122260223 192.168.1.23 54321 typ host generation 0",
+    "a=candidate:2 1 udp 2122194687 fe80::1 54322 typ host generation 0",
+    "a=candidate:3 1 tcp 1518280447 192.168.1.23 9 typ host tcptype active",
+    "a=candidate:4 1 udp 2122129151 0a1b2c3d-1111-2222-3333-444455556666.local 50000 typ host",
+    "a=ice-ufrag:Ab+/", "a=ice-pwd:0123456789abcdefghij+/AB",
+    "a=fingerprint:sha-256 " + Array.from({length: 32}, (_, i) => (i * 7 + 3).toString(16).padStart(2, "0").toUpperCase()).join(":"),
+    "a=setup:actpass", "a=mid:0", "a=sctp-port:5000",
+  ].join("\r\n")
+  const code = packDesc(sdp, "o", "chess")
+  assert.ok(code.length < 200, code)
+  const d = unpackDesc(`https://example.org/app/?game=chess#j=${code}`)
+  assert.equal(d.kind, "o")
+  assert.equal(d.game, "chess")
+  assert.deepEqual(d.candidates, ["192.168.1.23:54321", "0a1b2c3d-1111-2222-3333-444455556666:50000"])
+  for (const line of ["a=ice-ufrag:Ab+/", "a=ice-pwd:0123456789abcdefghij+/AB", "a=setup:actpass", "a=mid:0", "192.168.1.23 54321 typ host", "0a1b2c3d-1111-2222-3333-444455556666.local 50000"]) assert.ok(d.sdp.includes(line), line)
+  assert.ok(d.sdp.includes(sdp.match(/a=fingerprint:\S+ \S+/)[0]))
+  assert.equal(packDesc(d.sdp, "o", "chess"), code)
+  assert.equal(unpackDesc("hello"), null)
+  assert.ok(qrSvg(code).startsWith("<svg"))
 })
 
 console.log(`${n} tests passed`)
