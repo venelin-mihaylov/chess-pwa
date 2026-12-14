@@ -66,7 +66,7 @@ const G = {
 export const glyph = name => G[name] || ""
 
 /** The board's fixed parts: spaces, street colours, pictures, prices and corner names. */
-export const BAND = 24
+export const BAND = 34
 /** wash: also tint the whole space in its street colour. */
 export function boardMarkup({band: bw = BAND, wash = false} = {}) {
   let out = `<rect class="mk-bg" width="${SIZE}" height="${SIZE}" rx="18"/>` +

@@ -30,7 +30,7 @@ you build up to three upgrades. Pawn trades or sell upgrades to pay debts, haggl
 town crier's cards, the bridge toll, the sheriff and the stocks. After 20 rounds the merchant worth more wins, unless one
 goes broke first. The rules are pure (`js/games/market/rules.js`): a game is a seed plus the list of actions, replayed,
 so dice and cards come out the same after an undo, a reload or on the other phone. The board and its pictures are in
-`js/games/market/board.js`; street colours are Paul Tol's colour-blind-safe schemes. It has no clocks.
+`js/games/market/board.js`; street colours are ColorBrewer Set 1. It has no clocks.
 
 Sounds are synthesized with Web Audio, so there are no audio files.
 

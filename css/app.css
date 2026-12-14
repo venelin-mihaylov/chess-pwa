@@ -1039,17 +1039,16 @@ svg.moles .mo-eye { fill: var(--mo-eye); }
 
 /* ---------- Market Town ---------- */
 .tc-grid[hidden] { display: none; }
-/* Street colours: Paul Tol's colour-blind-safe "muted" scheme on light boards, his "light" scheme on black. */
+/* Street colours: ColorBrewer Set 1 (Cynthia Brewer), without its red and yellow, which mark the players. */
 :root {
   --mk-ink: #221d17; --mk-glyph: #2b251e; --mk-cell: var(--sq-light);
   --mk-square: color-mix(in srgb, var(--sq-light) 80%, var(--sq-dark)); --mk-r: var(--c4-r); --mk-y: var(--c4-y);
   --mk-line: var(--sq-dark); --mk-house: #fff; --mk-house-edge: #1d1a16; --mk-pawn: rgba(30, 22, 14, 0.42);
-  --mk-tenne: #999933; --mk-vert: #44aa99; --mk-celeste: #88ccee; --mk-purpure: #aa4499; --mk-murrey: #882255; --mk-azure: #332288;
+  --mk-tenne: #ff7f00; --mk-vert: #4daf4a; --mk-celeste: #377eb8; --mk-purpure: #984ea3; --mk-murrey: #a65628; --mk-azure: #f781bf;
 }
 :root[data-board="midnight"], .bd-midnight {
   --mk-ink: #fff; --mk-glyph: #e8e8e8; --mk-cell: #000; --mk-square: #000; --mk-r: #ff3b5c; --mk-y: #fff04d;
   --mk-line: #3d3d3d; --mk-house: #000; --mk-house-edge: #fff; --mk-pawn: rgba(255, 255, 255, 0.22);
-  --mk-tenne: #aaaa00; --mk-vert: #44bb99; --mk-celeste: #99ddff; --mk-purpure: #ffaabb; --mk-murrey: #ee8866; --mk-azure: #77aadd;
 }
 .app[data-game="market"] .board-frame { border-radius: 12px; }
 .mk-host { position: relative; }
@@ -1130,8 +1129,7 @@ svg.moles .mo-eye { fill: var(--mo-eye); }
 :root[data-board="midnight"] .mk-actions button.primary { background: #000; color: var(--brass); border-color: var(--brass); }
 .mk-actions button:disabled { opacity: 0.4; cursor: default; }
 .mk-street { display: inline-block; padding: 0.1em 0.6em; border-radius: 6px; background: var(--tint); color: #fff; font-weight: 650; font-size: 0.85em; }
-.mk-street.t-tenne, .mk-street.t-vert, .mk-street.t-celeste { color: #1d1a16; }
-:root[data-board="midnight"] .mk-street { color: #000; }
+.mk-street.t-tenne, .mk-street.t-vert, .mk-street.t-azure { color: #1d1a16; }
 .mk-owner { display: flex; align-items: center; gap: 0.4em; justify-content: center; font-weight: 600; }
 .mk-owner .swatch { width: 0.9em; height: 0.9em; }
 .mk-rents { border-collapse: collapse; font-variant-numeric: tabular-nums; }
