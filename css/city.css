@@ -1,156 +1,196 @@
-/* Downtown: the city board (js/games/market/city.js). Everything is scoped under .city.
+/* Downtown: the city board (js/games/market/city.js). The colours are set on .city; the paint classes (.ct-*) are bare,
+   because selectors with an ancestor do not reach into the <use> stamps the board is partly built from.
    Night (dark, OLED, the Midnight board) is the default; the light theme shows the city by day.
    The same shapes are repainted by these variables; .day and .night pick one look for previews. */
-.city,.city.night,.city .night{--mk-cell:#000;--mk-ink:#f1ede3;--mk-lm-bg:#0c0f16;--ct-mgl:#1a2740;--ct-mgl2:#141d31;--ct-mwh:#29334b;--ct-mw2:#241d14;--ct-mtc:#5e3020;--ct-mtc2:#4d2617;--ct-mwo:#232c40;--ct-mlit:#ffcf70;--ct-mgr2:#0b2414;--ct-mt1:#0d3419;--ct-mt2:#134223;--ct-pv:#000;--ct-sw:#000;--ct-kb:#2f3748;--ct-kb2:#232936;--ct-rd:#171b27;--ct-lnm:#8a7436;--ct-sd:#171106;--ct-se:#03142e;--ct-se2:#08285a;--ct-foam:#16386a;--ct-g:#031207;--ct-g2:#05200d;--ct-pth:#0b0c11;--ct-bal:#0b0b0d;--ct-rl:#39404f;--ct-lot:#06150a;--ct-wa:#222a44;--ct-wb:#33202c;--ct-wc:#25304f;--ct-wd:#1d2334;--ct-we:#12284a;--ct-wf:#2c2114;--ct-rn:#141a28;--ct-rw:#232c42;--ct-sy:#3d2f00;--ct-so:#401f00;--ct-sr:#400d0a;--ct-sp:#24114e;--ct-sb:#08204f;--ct-sg:#06321b;--ct-ny:#ffd23a;--ct-no:#ff9433;--ct-nr:#ff4d45;--ct-np:#b77bff;--ct-nb:#4d9bff;--ct-ng:#3fe07f;--ct-ty:#ffd23a;--ct-to:#ff9433;--ct-tr_:#ff6a62;--ct-tp:#c79aff;--ct-tb:#6fb0ff;--ct-tg:#57ea92;--ct-pn:#000;--ct-pns:#8fa0b8;--ct-tn:#dfe7f5;--ct-win:#ffd772;--ct-wof:#1d263a;--ct-door:#07080b;--ct-tr:#06260f;--ct-tr2:#0a3516;--ct-tk:#1a120a;--ct-wt:#c3cde0;--ct-dk:#05070c;--ct-ik:#1a1d26;--ct-cg:#000;--ct-a1:#9c2e23;--ct-a2:#2150a0;--ct-a3:#a98116;--ct-a4:#9aa5ba;--ct-a5:#147a68;--ct-a6:#97436a;--ct-l1:#ff5a4d;--ct-l2:#4f97ff;--ct-l3:#ffd24a;--ct-l4:#efe6cf;--ct-l5:#35cdbb;--ct-l6:#ff86b0;--ct-l7:#b07a4a;--ct-l8:#9aa6bd;--ct-l9:#d1a468;--ct-l0:#c9d2e6;--ct-mn2:#2c1d14;--ct-pool:#18c3e0;--ct-pan:#1d49a8;--ct-scr:#e8eefa;--ct-tsc:#10162a;--ct-bl:#fff3b0;--ct-skin:#8f7458;--ct-lb:#ffffff;--ct-smk:#8f9ab0;--ct-mgd:#080b11;--ct-msd:#0b0d12;--ct-mgr:#081a0e;--ct-mpk:#0a2213;--ct-ms:#1c2230;--ct-mw:#1a2132;--ct-mwin:#dcab4c;--ct-my:#3a2e0a;--ct-mo:#3d220a;--ct-mr:#3e1612;--ct-mp:#2a1b4d;--ct-mb:#12254d;--ct-mg:#0c3220;--ct-mn:#1f2430;--ct-dy:#ffd23a;--ct-do:#ff9433;--ct-dr:#ff6a62;--ct-dp:#c79aff;--ct-db:#6fb0ff;--ct-dg:#57ea92;--ct-nw:2;--ct-hl:.06;--ct-hl2:.16;--ct-sh:.22;--ct-sh2:.38;--ct-shd:0;--ct-n:1;--ct-dn:.85}
-:root[data-theme="light"]:not([data-board="midnight"]) .city,.city.day,.city .day{--mk-cell:#fffaf0;--mk-ink:#22252e;--mk-lm-bg:#efe2c6;--ct-mgl:#cfdbe4;--ct-mgl2:#bccad8;--ct-mwh:#faf6ee;--ct-mw2:#f0dcb6;--ct-mtc:#d69c7e;--ct-mtc2:#c98b6c;--ct-mwo:#a9b1bd;--ct-mlit:#8c98aa;--ct-mgr2:#cddcab;--ct-mt1:#86ad78;--ct-mt2:#a5c78f;--ct-pv:#ead9bd;--ct-sw:#f7ecd9;--ct-kb:#cdbb9c;--ct-kb2:#d8c8aa;--ct-rd:#5e5d70;--ct-lnm:#f3e6c6;--ct-sd:#f1dcaa;--ct-se:#7fc3c9;--ct-se2:#a9dadb;--ct-foam:#fbf6ea;--ct-g:#b7cf93;--ct-g2:#9dbc7c;--ct-pth:#f3e6cc;--ct-bal:#bfb298;--ct-rl:#596070;--ct-lot:#cfe0ad;--ct-wa:#fbefd8;--ct-wb:#d99c7c;--ct-wc:#fbf6ec;--ct-wd:#cfcfd3;--ct-we:#b5d6dc;--ct-wf:#d2ad80;--ct-rn:#77798c;--ct-rw:#f4efe4;--ct-sy:#f6c324;--ct-so:#f3872b;--ct-sr:#e2473e;--ct-sp:#9a5ee2;--ct-sb:#2c6fe0;--ct-sg:#22a058;--ct-ny:#f6c324;--ct-no:#f3872b;--ct-nr:#e2473e;--ct-np:#9a5ee2;--ct-nb:#2c6fe0;--ct-ng:#22a058;--ct-ty:#3a2900;--ct-to:#3a1a00;--ct-tr_:#fff;--ct-tp:#fff;--ct-tb:#fff;--ct-tg:#fff;--ct-pn:#3d4654;--ct-pns:#3d4654;--ct-tn:#fff;--ct-win:#566a88;--ct-wof:#7f90a8;--ct-door:#6a4a35;--ct-tr:#5f9a62;--ct-tr2:#83b676;--ct-tk:#7a5a3c;--ct-wt:#fbf7ee;--ct-dk:#33354a;--ct-ik:#2b3140;--ct-cg:#2b3140;--ct-a1:#d4735f;--ct-a2:#6f8fbf;--ct-a3:#e6c877;--ct-a4:#f1ece2;--ct-a5:#5a9f9a;--ct-a6:#dc9bb0;--ct-l1:#d9574a;--ct-l2:#4f7fd0;--ct-l3:#f0c648;--ct-l4:#fbf6ea;--ct-l5:#3fa59c;--ct-l6:#e77fa2;--ct-l7:#96623d;--ct-l8:#b9bdc8;--ct-l9:#dcb27c;--ct-l0:#3a3f52;--ct-mn2:#d3ad93;--ct-pool:#7fd3da;--ct-pan:#44578c;--ct-scr:#3b4560;--ct-tsc:#fff;--ct-bl:#f6c63a;--ct-skin:#f1c9a0;--ct-lb:#2b3140;--ct-smk:#ffffff;--ct-mgd:#e6d6ba;--ct-msd:#ecdcae;--ct-mgr:#c3d3a0;--ct-mpk:#b3cc92;--ct-ms:#cdbfa6;--ct-mw:#f1e6d2;--ct-mwin:#8e99aa;--ct-my:#e0b866;--ct-mo:#e2a273;--ct-mr:#cf8478;--ct-mp:#b39ad0;--ct-mb:#8fa9d6;--ct-mg:#7fb58b;--ct-mn:#b9b3ae;--ct-dy:#7a5600;--ct-do:#9a4a0c;--ct-dr:#a8302a;--ct-dp:#6a3bb0;--ct-db:#1f55b0;--ct-dg:#17713d;--ct-nw:0;--ct-hl:.2;--ct-hl2:.36;--ct-sh:.13;--ct-sh2:.24;--ct-shd:.2;--ct-n:0;--ct-dn:.8}
-@media (prefers-color-scheme: light){:root:not([data-theme="dark"]):not([data-theme="oled"]):not([data-board="midnight"]) .city{--mk-cell:#fffaf0;--mk-ink:#22252e;--mk-lm-bg:#efe2c6;--ct-mgl:#cfdbe4;--ct-mgl2:#bccad8;--ct-mwh:#faf6ee;--ct-mw2:#f0dcb6;--ct-mtc:#d69c7e;--ct-mtc2:#c98b6c;--ct-mwo:#a9b1bd;--ct-mlit:#8c98aa;--ct-mgr2:#cddcab;--ct-mt1:#86ad78;--ct-mt2:#a5c78f;--ct-pv:#ead9bd;--ct-sw:#f7ecd9;--ct-kb:#cdbb9c;--ct-kb2:#d8c8aa;--ct-rd:#5e5d70;--ct-lnm:#f3e6c6;--ct-sd:#f1dcaa;--ct-se:#7fc3c9;--ct-se2:#a9dadb;--ct-foam:#fbf6ea;--ct-g:#b7cf93;--ct-g2:#9dbc7c;--ct-pth:#f3e6cc;--ct-bal:#bfb298;--ct-rl:#596070;--ct-lot:#cfe0ad;--ct-wa:#fbefd8;--ct-wb:#d99c7c;--ct-wc:#fbf6ec;--ct-wd:#cfcfd3;--ct-we:#b5d6dc;--ct-wf:#d2ad80;--ct-rn:#77798c;--ct-rw:#f4efe4;--ct-sy:#f6c324;--ct-so:#f3872b;--ct-sr:#e2473e;--ct-sp:#9a5ee2;--ct-sb:#2c6fe0;--ct-sg:#22a058;--ct-ny:#f6c324;--ct-no:#f3872b;--ct-nr:#e2473e;--ct-np:#9a5ee2;--ct-nb:#2c6fe0;--ct-ng:#22a058;--ct-ty:#3a2900;--ct-to:#3a1a00;--ct-tr_:#fff;--ct-tp:#fff;--ct-tb:#fff;--ct-tg:#fff;--ct-pn:#3d4654;--ct-pns:#3d4654;--ct-tn:#fff;--ct-win:#566a88;--ct-wof:#7f90a8;--ct-door:#6a4a35;--ct-tr:#5f9a62;--ct-tr2:#83b676;--ct-tk:#7a5a3c;--ct-wt:#fbf7ee;--ct-dk:#33354a;--ct-ik:#2b3140;--ct-cg:#2b3140;--ct-a1:#d4735f;--ct-a2:#6f8fbf;--ct-a3:#e6c877;--ct-a4:#f1ece2;--ct-a5:#5a9f9a;--ct-a6:#dc9bb0;--ct-l1:#d9574a;--ct-l2:#4f7fd0;--ct-l3:#f0c648;--ct-l4:#fbf6ea;--ct-l5:#3fa59c;--ct-l6:#e77fa2;--ct-l7:#96623d;--ct-l8:#b9bdc8;--ct-l9:#dcb27c;--ct-l0:#3a3f52;--ct-mn2:#d3ad93;--ct-pool:#7fd3da;--ct-pan:#44578c;--ct-scr:#3b4560;--ct-tsc:#fff;--ct-bl:#f6c63a;--ct-skin:#f1c9a0;--ct-lb:#2b3140;--ct-smk:#ffffff;--ct-mgd:#e6d6ba;--ct-msd:#ecdcae;--ct-mgr:#c3d3a0;--ct-mpk:#b3cc92;--ct-ms:#cdbfa6;--ct-mw:#f1e6d2;--ct-mwin:#8e99aa;--ct-my:#e0b866;--ct-mo:#e2a273;--ct-mr:#cf8478;--ct-mp:#b39ad0;--ct-mb:#8fa9d6;--ct-mg:#7fb58b;--ct-mn:#b9b3ae;--ct-dy:#7a5600;--ct-do:#9a4a0c;--ct-dr:#a8302a;--ct-dp:#6a3bb0;--ct-db:#1f55b0;--ct-dg:#17713d;--ct-nw:0;--ct-hl:.2;--ct-hl2:.36;--ct-sh:.13;--ct-sh2:.24;--ct-shd:.2;--ct-n:0;--ct-dn:.8}}
-.city text{font-family:system-ui,sans-serif;font-weight:800;text-anchor:middle}
-.city .ct-pv{fill:var(--ct-pv)}
-.city .ct-sw{fill:var(--ct-sw)}
-.city .ct-kb{fill:var(--ct-kb)}
-.city .ct-kb2{fill:var(--ct-kb2)}
-.city .ct-rd{fill:var(--ct-rd)}
-.city .ct-lnm{fill:var(--ct-lnm)}
-.city .ct-sd{fill:var(--ct-sd)}
-.city .ct-se{fill:var(--ct-se)}
-.city .ct-se2{fill:var(--ct-se2)}
-.city .ct-g{fill:var(--ct-g)}
-.city .ct-g2{fill:var(--ct-g2)}
-.city .ct-pth{fill:var(--ct-pth)}
-.city .ct-bal{fill:var(--ct-bal)}
-.city .ct-rl{fill:var(--ct-rl)}
-.city .ct-lot{fill:var(--ct-lot)}
-.city .ct-wa{fill:var(--ct-wa)}
-.city .ct-wb{fill:var(--ct-wb)}
-.city .ct-wc{fill:var(--ct-wc)}
-.city .ct-wd{fill:var(--ct-wd)}
-.city .ct-we{fill:var(--ct-we)}
-.city .ct-wf{fill:var(--ct-wf)}
-.city .ct-rn{fill:var(--ct-rn)}
-.city .ct-rw{fill:var(--ct-rw)}
-.city .ct-ny{fill:var(--ct-ny)}
-.city .ct-no{fill:var(--ct-no)}
-.city .ct-nr{fill:var(--ct-nr)}
-.city .ct-np{fill:var(--ct-np)}
-.city .ct-nb{fill:var(--ct-nb)}
-.city .ct-ng{fill:var(--ct-ng)}
-.city .ct-ty{fill:var(--ct-ty)}
-.city .ct-to{fill:var(--ct-to)}
-.city .ct-tr_{fill:var(--ct-tr_)}
-.city .ct-tp{fill:var(--ct-tp)}
-.city .ct-tb{fill:var(--ct-tb)}
-.city .ct-tg{fill:var(--ct-tg)}
-.city .ct-tn{fill:var(--ct-tn)}
-.city .ct-win{fill:var(--ct-win)}
-.city .ct-wof{fill:var(--ct-wof)}
-.city .ct-door{fill:var(--ct-door)}
-.city .ct-tr{fill:var(--ct-tr)}
-.city .ct-tr2{fill:var(--ct-tr2)}
-.city .ct-tk{fill:var(--ct-tk)}
-.city .ct-wt{fill:var(--ct-wt)}
-.city .ct-dk{fill:var(--ct-dk)}
-.city .ct-ik{fill:var(--ct-ik)}
-.city .ct-a1{fill:var(--ct-a1)}
-.city .ct-a2{fill:var(--ct-a2)}
-.city .ct-a3{fill:var(--ct-a3)}
-.city .ct-a4{fill:var(--ct-a4)}
-.city .ct-a5{fill:var(--ct-a5)}
-.city .ct-a6{fill:var(--ct-a6)}
-.city .ct-l1{fill:var(--ct-l1)}
-.city .ct-l2{fill:var(--ct-l2)}
-.city .ct-l3{fill:var(--ct-l3)}
-.city .ct-l4{fill:var(--ct-l4)}
-.city .ct-l5{fill:var(--ct-l5)}
-.city .ct-l6{fill:var(--ct-l6)}
-.city .ct-l7{fill:var(--ct-l7)}
-.city .ct-l8{fill:var(--ct-l8)}
-.city .ct-l9{fill:var(--ct-l9)}
-.city .ct-l0{fill:var(--ct-l0)}
-.city .ct-mn2{fill:var(--ct-mn2)}
-.city .ct-pool{fill:var(--ct-pool)}
-.city .ct-pan{fill:var(--ct-pan)}
-.city .ct-scr{fill:var(--ct-scr)}
-.city .ct-tsc{fill:var(--ct-tsc)}
-.city .ct-bl{fill:var(--ct-bl)}
-.city .ct-skin{fill:var(--ct-skin)}
-.city .ct-lb{fill:var(--ct-lb)}
-.city .ct-smk{fill:var(--ct-smk)}
-.city .ct-mgd{fill:var(--ct-mgd)}
-.city .ct-msd{fill:var(--ct-msd)}
-.city .ct-mgr{fill:var(--ct-mgr)}
-.city .ct-mpk{fill:var(--ct-mpk)}
-.city .ct-ms{fill:var(--ct-ms)}
-.city .ct-mw{fill:var(--ct-mw)}
-.city .ct-mwin{fill:var(--ct-mwin)}
-.city .ct-my{fill:var(--ct-my)}
-.city .ct-mo{fill:var(--ct-mo)}
-.city .ct-mr{fill:var(--ct-mr)}
-.city .ct-mp{fill:var(--ct-mp)}
-.city .ct-mb{fill:var(--ct-mb)}
-.city .ct-mg{fill:var(--ct-mg)}
-.city .ct-mn{fill:var(--ct-mn)}
-.city .ct-sy{fill:var(--ct-sy);stroke:var(--ct-ny);stroke-width:var(--ct-nw)}
-.city .ct-so{fill:var(--ct-so);stroke:var(--ct-no);stroke-width:var(--ct-nw)}
-.city .ct-sr{fill:var(--ct-sr);stroke:var(--ct-nr);stroke-width:var(--ct-nw)}
-.city .ct-sp{fill:var(--ct-sp);stroke:var(--ct-np);stroke-width:var(--ct-nw)}
-.city .ct-sb{fill:var(--ct-sb);stroke:var(--ct-nb);stroke-width:var(--ct-nw)}
-.city .ct-sg{fill:var(--ct-sg);stroke:var(--ct-ng);stroke-width:var(--ct-nw)}
-.city .ct-pn{fill:var(--ct-pn);stroke:var(--ct-pns);stroke-width:var(--ct-nw)}
-.city .ct-cg{fill:var(--ct-cg);opacity:.6}
-.city .ct-tw{fill:#fff}
-.city .ct-k{fill:none;stroke-linecap:round;stroke-linejoin:round}
-.city .ct-k-l1{stroke:var(--ct-l1)}
-.city .ct-k-l4{stroke:var(--ct-l4)}
-.city .ct-k-l8{stroke:var(--ct-l8)}
-.city .ct-k-se{stroke:var(--ct-se)}
-.city .ct-k-mpk{stroke:var(--ct-mpk)}
-.city .ct-k-ms{stroke:var(--ct-ms)}
-.city .ct-k-smk{stroke:var(--ct-smk)}
-.city .ct-mgl{fill:var(--ct-mgl)}
-.city .ct-mgl2{fill:var(--ct-mgl2)}
-.city .ct-mwh{fill:var(--ct-mwh)}
-.city .ct-mw2{fill:var(--ct-mw2)}
-.city .ct-mtc{fill:var(--ct-mtc)}
-.city .ct-mtc2{fill:var(--ct-mtc2)}
-.city .ct-mlit{fill:var(--ct-mlit)}
-.city .ct-mwo{fill:var(--ct-mwo)}
-.city .ct-mgr2{fill:var(--ct-mgr2)}
-.city .ct-k-pth{stroke:var(--ct-pth)}
-.city .ct-k-mt1{stroke:var(--ct-mt1)}
-.city .ct-k-mt2{stroke:var(--ct-mt2)}
-.city .ct-k-msd{stroke:var(--ct-msd)}
-.city .ct-k-mwh{stroke:var(--ct-mwh)}
-.city .ct-k-bl{stroke:var(--ct-bl)}
-.city .ct-k-kb2{stroke:var(--ct-kb2)}
-.city .ct-k-mo{stroke:var(--ct-mo)}
-.city .ct-k-mb{stroke:var(--ct-mb)}
-.city .ct-k-mr{stroke:var(--ct-mr)}
-.city .ct-k-my{stroke:var(--ct-my)}
-.city .ct-k-mg{stroke:var(--ct-mg)}
-.city .ct-k-a1{stroke:var(--ct-a1)}
-.city .ct-k-a2{stroke:var(--ct-a2)}
-.city .ct-k-a6{stroke:var(--ct-a6)}
-.city .ct-mt1{fill:var(--ct-mt1)}
-.city .ct-mt2{fill:var(--ct-mt2)}
-.city .ct-k-shd{stroke:#232a6e;opacity:var(--ct-shd)}
-.city .ct-mlg{stroke:var(--ct-foam);stroke-width:3}
-.city .ct-na,.city .ct-nc{fill:none;stroke:var(--ct-mwo)}
-.city .ct-nb1,.city .ct-nb2,.city .ct-nd1,.city .ct-nd2{fill:none;stroke:var(--ct-mwin)}
-.city .ct-na{stroke-dasharray:4 5}
-.city .ct-nb1{stroke-dasharray:4 14 4 5 4 23}
-.city .ct-nb2{stroke-dasharray:4 5 4 23 4 14}
-.city .ct-nc{stroke-dasharray:3 4}
-.city .ct-nd1{stroke-dasharray:3 11 3 4 3 18}
-.city .ct-nd2{stroke-dasharray:3 4 3 18 3 11}
-.city .ct-foam{fill:none;stroke:var(--ct-foam);stroke-width:16;stroke-linejoin:round}
-.city .ct-sek{stroke:var(--ct-se);stroke-width:10;stroke-linejoin:round}
-.city .ct-lane{fill:none;stroke:var(--ct-lnm);stroke-width:2.5}
-.city .ct-hl{fill:#fff3cf;opacity:var(--ct-hl)}
-.city .ct-hl2{fill:#fff6dc;opacity:var(--ct-hl2)}
-.city .ct-sh{fill:#1c2260;opacity:var(--ct-sh)}
-.city .ct-sh2{fill:#1c2260;opacity:var(--ct-sh2)}
-.city .ct-shd{fill:#232a6e;opacity:var(--ct-shd)}
-.city .ct-nl{opacity:var(--ct-n)}
+.city,.city.night,.city .night{--mk-cell:#000;--mk-ink:#f1ede3;--mk-lm-bg:#0c0f16;--ct-mgl:#1a2740;--ct-mgl2:#141d31;--ct-mwh:#29334b;--ct-mw2:#241d14;--ct-mtc:#5e3020;--ct-mtc2:#4d2617;--ct-mwo:#232c40;--ct-mlit:#ffcf70;--ct-mgr2:#0b2414;--ct-mt1:#0d3419;--ct-mt2:#134223;--ct-pv:#000;--ct-sw:#000;--ct-kb:#2f3748;--ct-kb2:#232936;--ct-rd:#171b27;--ct-lnm:#8a7436;--ct-sd:#171106;--ct-se:#03142e;--ct-se2:#08285a;--ct-foam:#16386a;--ct-g:#031207;--ct-g2:#05200d;--ct-pth:#0b0c11;--ct-bal:#0b0b0d;--ct-rl:#39404f;--ct-lot:#06150a;--ct-wa:#222a44;--ct-wb:#33202c;--ct-wc:#25304f;--ct-wd:#1d2334;--ct-we:#12284a;--ct-wf:#2c2114;--ct-rn:#141a28;--ct-rw:#232c42;--ct-sy:#3d2f00;--ct-so:#401f00;--ct-sr:#400d0a;--ct-sp:#24114e;--ct-sb:#08204f;--ct-sg:#06321b;--ct-ny:#ffd23a;--ct-no:#ff9433;--ct-nr:#ff4d45;--ct-np:#b77bff;--ct-nb:#4d9bff;--ct-ng:#3fe07f;--ct-ty:#ffd23a;--ct-to:#ff9433;--ct-tr_:#ff6a62;--ct-tp:#c79aff;--ct-tb:#6fb0ff;--ct-tg:#57ea92;--ct-pn:#000;--ct-pns:#8fa0b8;--ct-tn:#dfe7f5;--ct-win:#ffd772;--ct-wof:#1d263a;--ct-door:#07080b;--ct-tr:#06260f;--ct-tr2:#0a3516;--ct-tk:#1a120a;--ct-wt:#c3cde0;--ct-dk:#05070c;--ct-ik:#1a1d26;--ct-cg:#000;--ct-a1:#9c2e23;--ct-a2:#2150a0;--ct-a3:#a98116;--ct-a4:#9aa5ba;--ct-a5:#147a68;--ct-a6:#97436a;--ct-l1:#ff5a4d;--ct-l2:#4f97ff;--ct-l3:#ffd24a;--ct-l4:#efe6cf;--ct-l5:#35cdbb;--ct-l6:#ff86b0;--ct-l7:#b07a4a;--ct-l8:#9aa6bd;--ct-l9:#d1a468;--ct-l0:#c9d2e6;--ct-mn2:#2c1d14;--ct-pool:#18c3e0;--ct-pan:#1d49a8;--ct-scr:#e8eefa;--ct-tsc:#10162a;--ct-bl:#fff3b0;--ct-skin:#8f7458;--ct-lb:#ffffff;--ct-smk:#8f9ab0;--ct-mgd:#080b11;--ct-msd:#0b0d12;--ct-mgr:#081a0e;--ct-mpk:#0a2213;--ct-ms:#1c2230;--ct-mw:#1a2132;--ct-mwin:#dcab4c;--ct-my:#3a2e0a;--ct-mo:#3d220a;--ct-mr:#3e1612;--ct-mp:#2a1b4d;--ct-mb:#12254d;--ct-mg:#0c3220;--ct-mn:#1f2430;--ct-dy:#ffd23a;--ct-do:#ff9433;--ct-dr:#ff6a62;--ct-dp:#c79aff;--ct-db:#6fb0ff;--ct-dg:#57ea92;--ct-mul:rgba(0,0,0,.5);--ct-shal:.3;--ct-surf:.14;--ct-jnt:.22;--ct-nw:2;--ct-hl:.06;--ct-hl2:.16;--ct-sh:.22;--ct-sh2:.38;--ct-shd:0;--ct-n:1;--ct-dn:.85}
+:root[data-theme="light"]:not([data-board="midnight"]) .city,.city.day,.city .day{--mk-cell:#fffaf0;--mk-ink:#22252e;--mk-lm-bg:#efe2c6;--ct-mgl:#cfdbe4;--ct-mgl2:#bccad8;--ct-mwh:#faf6ee;--ct-mw2:#f0dcb6;--ct-mtc:#d69c7e;--ct-mtc2:#c98b6c;--ct-mwo:#a9b1bd;--ct-mlit:#8c98aa;--ct-mgr2:#cddcab;--ct-mt1:#86ad78;--ct-mt2:#a5c78f;--ct-pv:#ead9bd;--ct-sw:#f7ecd9;--ct-kb:#cdbb9c;--ct-kb2:#d8c8aa;--ct-rd:#5e5d70;--ct-lnm:#f3e6c6;--ct-sd:#f1dcaa;--ct-se:#7fc3c9;--ct-se2:#a9dadb;--ct-foam:#fbf6ea;--ct-g:#b7cf93;--ct-g2:#9dbc7c;--ct-pth:#f3e6cc;--ct-bal:#bfb298;--ct-rl:#596070;--ct-lot:#cfe0ad;--ct-wa:#fbefd8;--ct-wb:#d99c7c;--ct-wc:#fbf6ec;--ct-wd:#cfcfd3;--ct-we:#b5d6dc;--ct-wf:#d2ad80;--ct-rn:#77798c;--ct-rw:#f4efe4;--ct-sy:#f6c324;--ct-so:#f3872b;--ct-sr:#e2473e;--ct-sp:#9a5ee2;--ct-sb:#2c6fe0;--ct-sg:#22a058;--ct-ny:#f6c324;--ct-no:#f3872b;--ct-nr:#e2473e;--ct-np:#9a5ee2;--ct-nb:#2c6fe0;--ct-ng:#22a058;--ct-ty:#3a2900;--ct-to:#3a1a00;--ct-tr_:#fff;--ct-tp:#fff;--ct-tb:#fff;--ct-tg:#fff;--ct-pn:#3d4654;--ct-pns:#3d4654;--ct-tn:#fff;--ct-win:#566a88;--ct-wof:#7f90a8;--ct-door:#6a4a35;--ct-tr:#5f9a62;--ct-tr2:#83b676;--ct-tk:#7a5a3c;--ct-wt:#fbf7ee;--ct-dk:#33354a;--ct-ik:#2b3140;--ct-cg:#2b3140;--ct-a1:#d4735f;--ct-a2:#6f8fbf;--ct-a3:#e6c877;--ct-a4:#f1ece2;--ct-a5:#5a9f9a;--ct-a6:#dc9bb0;--ct-l1:#d9574a;--ct-l2:#4f7fd0;--ct-l3:#f0c648;--ct-l4:#fbf6ea;--ct-l5:#3fa59c;--ct-l6:#e77fa2;--ct-l7:#96623d;--ct-l8:#b9bdc8;--ct-l9:#dcb27c;--ct-l0:#3a3f52;--ct-mn2:#d3ad93;--ct-pool:#7fd3da;--ct-pan:#44578c;--ct-scr:#3b4560;--ct-tsc:#fff;--ct-bl:#f6c63a;--ct-skin:#f1c9a0;--ct-lb:#2b3140;--ct-smk:#ffffff;--ct-mgd:#e6d6ba;--ct-msd:#ecdcae;--ct-mgr:#c3d3a0;--ct-mpk:#b3cc92;--ct-ms:#cdbfa6;--ct-mw:#f1e6d2;--ct-mwin:#8e99aa;--ct-my:#e0b866;--ct-mo:#e2a273;--ct-mr:#cf8478;--ct-mp:#b39ad0;--ct-mb:#8fa9d6;--ct-mg:#7fb58b;--ct-mn:#b9b3ae;--ct-dy:#7a5600;--ct-do:#9a4a0c;--ct-dr:#a8302a;--ct-dp:#6a3bb0;--ct-db:#1f55b0;--ct-dg:#17713d;--ct-mul:#fbf6ec;--ct-shal:.7;--ct-surf:.6;--ct-jnt:.6;--ct-nw:0;--ct-hl:.2;--ct-hl2:.36;--ct-sh:.13;--ct-sh2:.24;--ct-shd:.2;--ct-n:0;--ct-dn:.8}
+@media (prefers-color-scheme: light){:root:not([data-theme="dark"]):not([data-theme="oled"]):not([data-board="midnight"]) .city{--mk-cell:#fffaf0;--mk-ink:#22252e;--mk-lm-bg:#efe2c6;--ct-mgl:#cfdbe4;--ct-mgl2:#bccad8;--ct-mwh:#faf6ee;--ct-mw2:#f0dcb6;--ct-mtc:#d69c7e;--ct-mtc2:#c98b6c;--ct-mwo:#a9b1bd;--ct-mlit:#8c98aa;--ct-mgr2:#cddcab;--ct-mt1:#86ad78;--ct-mt2:#a5c78f;--ct-pv:#ead9bd;--ct-sw:#f7ecd9;--ct-kb:#cdbb9c;--ct-kb2:#d8c8aa;--ct-rd:#5e5d70;--ct-lnm:#f3e6c6;--ct-sd:#f1dcaa;--ct-se:#7fc3c9;--ct-se2:#a9dadb;--ct-foam:#fbf6ea;--ct-g:#b7cf93;--ct-g2:#9dbc7c;--ct-pth:#f3e6cc;--ct-bal:#bfb298;--ct-rl:#596070;--ct-lot:#cfe0ad;--ct-wa:#fbefd8;--ct-wb:#d99c7c;--ct-wc:#fbf6ec;--ct-wd:#cfcfd3;--ct-we:#b5d6dc;--ct-wf:#d2ad80;--ct-rn:#77798c;--ct-rw:#f4efe4;--ct-sy:#f6c324;--ct-so:#f3872b;--ct-sr:#e2473e;--ct-sp:#9a5ee2;--ct-sb:#2c6fe0;--ct-sg:#22a058;--ct-ny:#f6c324;--ct-no:#f3872b;--ct-nr:#e2473e;--ct-np:#9a5ee2;--ct-nb:#2c6fe0;--ct-ng:#22a058;--ct-ty:#3a2900;--ct-to:#3a1a00;--ct-tr_:#fff;--ct-tp:#fff;--ct-tb:#fff;--ct-tg:#fff;--ct-pn:#3d4654;--ct-pns:#3d4654;--ct-tn:#fff;--ct-win:#566a88;--ct-wof:#7f90a8;--ct-door:#6a4a35;--ct-tr:#5f9a62;--ct-tr2:#83b676;--ct-tk:#7a5a3c;--ct-wt:#fbf7ee;--ct-dk:#33354a;--ct-ik:#2b3140;--ct-cg:#2b3140;--ct-a1:#d4735f;--ct-a2:#6f8fbf;--ct-a3:#e6c877;--ct-a4:#f1ece2;--ct-a5:#5a9f9a;--ct-a6:#dc9bb0;--ct-l1:#d9574a;--ct-l2:#4f7fd0;--ct-l3:#f0c648;--ct-l4:#fbf6ea;--ct-l5:#3fa59c;--ct-l6:#e77fa2;--ct-l7:#96623d;--ct-l8:#b9bdc8;--ct-l9:#dcb27c;--ct-l0:#3a3f52;--ct-mn2:#d3ad93;--ct-pool:#7fd3da;--ct-pan:#44578c;--ct-scr:#3b4560;--ct-tsc:#fff;--ct-bl:#f6c63a;--ct-skin:#f1c9a0;--ct-lb:#2b3140;--ct-smk:#ffffff;--ct-mgd:#e6d6ba;--ct-msd:#ecdcae;--ct-mgr:#c3d3a0;--ct-mpk:#b3cc92;--ct-ms:#cdbfa6;--ct-mw:#f1e6d2;--ct-mwin:#8e99aa;--ct-my:#e0b866;--ct-mo:#e2a273;--ct-mr:#cf8478;--ct-mp:#b39ad0;--ct-mb:#8fa9d6;--ct-mg:#7fb58b;--ct-mn:#b9b3ae;--ct-dy:#7a5600;--ct-do:#9a4a0c;--ct-dr:#a8302a;--ct-dp:#6a3bb0;--ct-db:#1f55b0;--ct-dg:#17713d;--ct-mul:#fbf6ec;--ct-shal:.7;--ct-surf:.6;--ct-jnt:.6;--ct-nw:0;--ct-hl:.2;--ct-hl2:.36;--ct-sh:.13;--ct-sh2:.24;--ct-shd:.2;--ct-n:0;--ct-dn:.8}}
+.city text,.ct-t{font-family:system-ui,sans-serif;font-weight:800;text-anchor:middle}
+.ct-pv{fill:var(--ct-pv)}
+.ct-sw{fill:var(--ct-sw)}
+.ct-kb{fill:var(--ct-kb)}
+.ct-kb2{fill:var(--ct-kb2)}
+.ct-rd{fill:var(--ct-rd)}
+.ct-lnm{fill:var(--ct-lnm)}
+.ct-sd{fill:var(--ct-sd)}
+.ct-se{fill:var(--ct-se)}
+.ct-se2{fill:var(--ct-se2)}
+.ct-g{fill:var(--ct-g)}
+.ct-g2{fill:var(--ct-g2)}
+.ct-pth{fill:var(--ct-pth)}
+.ct-bal{fill:var(--ct-bal)}
+.ct-rl{fill:var(--ct-rl)}
+.ct-lot{fill:var(--ct-lot)}
+.ct-wa{fill:var(--ct-wa)}
+.ct-wb{fill:var(--ct-wb)}
+.ct-wc{fill:var(--ct-wc)}
+.ct-wd{fill:var(--ct-wd)}
+.ct-we{fill:var(--ct-we)}
+.ct-wf{fill:var(--ct-wf)}
+.ct-rn{fill:var(--ct-rn)}
+.ct-rw{fill:var(--ct-rw)}
+.ct-ny{fill:var(--ct-ny)}
+.ct-no{fill:var(--ct-no)}
+.ct-nr{fill:var(--ct-nr)}
+.ct-np{fill:var(--ct-np)}
+.ct-nb{fill:var(--ct-nb)}
+.ct-ng{fill:var(--ct-ng)}
+.ct-ty{fill:var(--ct-ty)}
+.ct-to{fill:var(--ct-to)}
+.ct-tr_{fill:var(--ct-tr_)}
+.ct-tp{fill:var(--ct-tp)}
+.ct-tb{fill:var(--ct-tb)}
+.ct-tg{fill:var(--ct-tg)}
+.ct-tn{fill:var(--ct-tn)}
+.ct-win{fill:var(--ct-win)}
+.ct-wof{fill:var(--ct-wof)}
+.ct-door{fill:var(--ct-door)}
+.ct-tr{fill:var(--ct-tr)}
+.ct-tr2{fill:var(--ct-tr2)}
+.ct-tk{fill:var(--ct-tk)}
+.ct-wt{fill:var(--ct-wt)}
+.ct-dk{fill:var(--ct-dk)}
+.ct-ik{fill:var(--ct-ik)}
+.ct-a1{fill:var(--ct-a1)}
+.ct-a2{fill:var(--ct-a2)}
+.ct-a3{fill:var(--ct-a3)}
+.ct-a4{fill:var(--ct-a4)}
+.ct-a5{fill:var(--ct-a5)}
+.ct-a6{fill:var(--ct-a6)}
+.ct-l1{fill:var(--ct-l1)}
+.ct-l2{fill:var(--ct-l2)}
+.ct-l3{fill:var(--ct-l3)}
+.ct-l4{fill:var(--ct-l4)}
+.ct-l5{fill:var(--ct-l5)}
+.ct-l6{fill:var(--ct-l6)}
+.ct-l7{fill:var(--ct-l7)}
+.ct-l8{fill:var(--ct-l8)}
+.ct-l9{fill:var(--ct-l9)}
+.ct-l0{fill:var(--ct-l0)}
+.ct-mn2{fill:var(--ct-mn2)}
+.ct-pool{fill:var(--ct-pool)}
+.ct-pan{fill:var(--ct-pan)}
+.ct-scr{fill:var(--ct-scr)}
+.ct-tsc{fill:var(--ct-tsc)}
+.ct-bl{fill:var(--ct-bl)}
+.ct-skin{fill:var(--ct-skin)}
+.ct-lb{fill:var(--ct-lb)}
+.ct-smk{fill:var(--ct-smk)}
+.ct-mgd{fill:var(--ct-mgd)}
+.ct-msd{fill:var(--ct-msd)}
+.ct-mgr{fill:var(--ct-mgr)}
+.ct-mpk{fill:var(--ct-mpk)}
+.ct-ms{fill:var(--ct-ms)}
+.ct-mw{fill:var(--ct-mw)}
+.ct-mwin{fill:var(--ct-mwin)}
+.ct-my{fill:var(--ct-my)}
+.ct-mo{fill:var(--ct-mo)}
+.ct-mr{fill:var(--ct-mr)}
+.ct-mp{fill:var(--ct-mp)}
+.ct-mb{fill:var(--ct-mb)}
+.ct-mg{fill:var(--ct-mg)}
+.ct-mn{fill:var(--ct-mn)}
+.ct-sy{fill:var(--ct-sy);stroke:var(--ct-ny);stroke-width:var(--ct-nw)}
+.ct-so{fill:var(--ct-so);stroke:var(--ct-no);stroke-width:var(--ct-nw)}
+.ct-sr{fill:var(--ct-sr);stroke:var(--ct-nr);stroke-width:var(--ct-nw)}
+.ct-sp{fill:var(--ct-sp);stroke:var(--ct-np);stroke-width:var(--ct-nw)}
+.ct-sb{fill:var(--ct-sb);stroke:var(--ct-nb);stroke-width:var(--ct-nw)}
+.ct-sg{fill:var(--ct-sg);stroke:var(--ct-ng);stroke-width:var(--ct-nw)}
+.ct-pn{fill:var(--ct-pn);stroke:var(--ct-pns);stroke-width:var(--ct-nw)}
+.ct-cg{fill:var(--ct-cg);opacity:.6}
+.ct-tw{fill:#fff}
+.ct-k{fill:none;stroke-linecap:round;stroke-linejoin:round}
+.ct-k-l1{stroke:var(--ct-l1)}
+.ct-k-l4{stroke:var(--ct-l4)}
+.ct-k-l8{stroke:var(--ct-l8)}
+.ct-k-se{stroke:var(--ct-se)}
+.ct-k-mpk{stroke:var(--ct-mpk)}
+.ct-k-ms{stroke:var(--ct-ms)}
+.ct-k-smk{stroke:var(--ct-smk)}
+.ct-mgl{fill:var(--ct-mgl)}
+.ct-mgl2{fill:var(--ct-mgl2)}
+.ct-mwh{fill:var(--ct-mwh)}
+.ct-mw2{fill:var(--ct-mw2)}
+.ct-mtc{fill:var(--ct-mtc)}
+.ct-mtc2{fill:var(--ct-mtc2)}
+.ct-mlit{fill:var(--ct-mlit)}
+.ct-mwo{fill:var(--ct-mwo)}
+.ct-mgr2{fill:var(--ct-mgr2)}
+.ct-k-pth{stroke:var(--ct-pth)}
+.ct-k-mt1{stroke:var(--ct-mt1)}
+.ct-k-mt2{stroke:var(--ct-mt2)}
+.ct-k-msd{stroke:var(--ct-msd)}
+.ct-k-mwh{stroke:var(--ct-mwh)}
+.ct-k-bl{stroke:var(--ct-bl)}
+.ct-k-kb2{stroke:var(--ct-kb2)}
+.ct-k-mo{stroke:var(--ct-mo)}
+.ct-k-mb{stroke:var(--ct-mb)}
+.ct-k-mr{stroke:var(--ct-mr)}
+.ct-k-my{stroke:var(--ct-my)}
+.ct-k-mg{stroke:var(--ct-mg)}
+.ct-k-a1{stroke:var(--ct-a1)}
+.ct-k-a2{stroke:var(--ct-a2)}
+.ct-k-a6{stroke:var(--ct-a6)}
+.ct-win.ct-wr{stroke:var(--ct-win);stroke-width:1;stroke-linejoin:round}
+.ct-wof.ct-wr{stroke:var(--ct-wof);stroke-width:1;stroke-linejoin:round}
+.ct-tl{fill:none;stroke:#1c2260;opacity:var(--ct-sh)}
+.ct-k-mul{stroke:var(--ct-mul);stroke-linecap:butt}
+.ct-k-ik{stroke:var(--ct-ik)}
+.ct-k-dk{stroke:var(--ct-dk)}
+.ct-k-wt{stroke:var(--ct-wt)}
+.ct-k-tk{stroke:var(--ct-tk)}
+.ct-k-tr{stroke:var(--ct-tr)}
+.ct-k-rl{stroke:var(--ct-rl)}
+.ct-k-kb{stroke:var(--ct-kb)}
+.ct-k-lnm{stroke:var(--ct-lnm)}
+.ct-k-l2{stroke:var(--ct-l2)}
+.ct-k-l3{stroke:var(--ct-l3)}
+.ct-k-l5{stroke:var(--ct-l5)}
+.ct-k-l6{stroke:var(--ct-l6)}
+.ct-k-fm{stroke:var(--ct-foam);opacity:.8}
+.ct-k-sh{stroke:#1c2260;opacity:var(--ct-sh)}
+.ct-k-sh2{stroke:#1c2260;opacity:var(--ct-sh2)}
+.ct-k-hl{stroke:#fff6dc;opacity:var(--ct-hl2)}
+.ct-k-ny{stroke:var(--ct-ny)}
+.ct-k-no{stroke:var(--ct-no)}
+.ct-k-nr{stroke:var(--ct-nr)}
+.ct-k-np{stroke:var(--ct-np)}
+.ct-k-nb{stroke:var(--ct-nb)}
+.ct-k-ng{stroke:var(--ct-ng)}
+.ct-k-tr2{stroke:var(--ct-tr2)}
+.ct-k-a3{stroke:var(--ct-a3)}
+.ct-k-a4{stroke:var(--ct-a4)}
+.ct-k-a5{stroke:var(--ct-a5)}
+.ct-k-mn{stroke:var(--ct-mn)}
+.ct-k-l7{stroke:var(--ct-l7)}
+.ct-k-l9{stroke:var(--ct-l9)}
+.ct-k-wf{stroke:var(--ct-wf)}
+.ct-k-mtc{stroke:var(--ct-mtc)}
+.ct-shal{fill:none;stroke:var(--ct-se2);stroke-width:26;stroke-linejoin:round;opacity:var(--ct-shal)}
+.ct-surf{fill:none;stroke:#fff;stroke-width:11;stroke-linejoin:round;stroke-dasharray:22 9 7 12;opacity:var(--ct-surf)}
+.ct-jnt{stroke-linecap:butt;opacity:var(--ct-jnt)}
+.ct-k-mg{stroke:var(--ct-mg)}
+.ct-mt1{fill:var(--ct-mt1)}
+.ct-mt2{fill:var(--ct-mt2)}
+.ct-k-shd{stroke:#232a6e;opacity:var(--ct-shd)}
+.ct-mlg{stroke:var(--ct-foam);stroke-width:3}
+.ct-na,.ct-nc{fill:none;stroke:var(--ct-mwo)}
+.ct-nb1,.ct-nb2,.ct-nd1,.ct-nd2{fill:none;stroke:var(--ct-mwin)}
+.ct-na{stroke-dasharray:4 5}
+.ct-nb1{stroke-dasharray:4 14 4 5 4 23}
+.ct-nb2{stroke-dasharray:4 5 4 23 4 14}
+.ct-nc{stroke-dasharray:3 4}
+.ct-nd1{stroke-dasharray:3 11 3 4 3 18}
+.ct-nd2{stroke-dasharray:3 4 3 18 3 11}
+.ct-foam{fill:none;stroke:var(--ct-foam);stroke-width:16;stroke-linejoin:round}
+.ct-sek{stroke:var(--ct-se);stroke-width:10;stroke-linejoin:round}
+.ct-lane{fill:none;stroke:var(--ct-lnm);stroke-width:2.5}
+.ct-hl{fill:#fff3cf;opacity:var(--ct-hl)}
+.ct-hl2{fill:#fff6dc;opacity:var(--ct-hl2)}
+.ct-sh{fill:#1c2260;opacity:var(--ct-sh)}
+.ct-sh2{fill:#1c2260;opacity:var(--ct-sh2)}
+.ct-shd{fill:#232a6e;opacity:var(--ct-shd)}
+.ct-nl{opacity:var(--ct-n)}
 .city .ct-hit{fill:transparent}
 .city .ct-top,.city .ct-devs,.city .ct-flag,.city .mk-token{pointer-events:none}
 .city .ct-dn{opacity:var(--ct-dn);paint-order:stroke;stroke:var(--ct-mgd);stroke-width:5px;stroke-linejoin:round}
