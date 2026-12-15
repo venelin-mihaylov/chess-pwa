@@ -1177,7 +1177,8 @@ svg.moles .mo-eye { fill: var(--mo-eye); }
 :root[data-board="midnight"] .app[data-game="market"] .swatch.y { border-color: var(--pc-b); }
 
 /* Downtown's panel sits on the city, inside the ring road: the place in play beside the dice. */
-.mk-host.city .mk-centre { padding: 2.5% 3%; }
+/* Side margins leave the district names on the middle's left and right edges in view. */
+.mk-host.city .mk-centre { padding: 2.5% 6.5%; }
 .mk-main { display: flex; align-items: center; gap: 0.7em; width: 100%; text-align: left; }
 .mk-side { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: flex-start; gap: 0.35em; }
 .mk-side .mk-dice { padding: 0.1em 0 0.15em; --die: 2.3em; }

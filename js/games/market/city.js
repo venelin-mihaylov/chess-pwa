@@ -238,7 +238,10 @@ const rng = a => () => { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a
 // where a developed street builds in its own district: [left, ground line]. Empty plots until then.
 const SITES = { y: [[462, 713], [632, 736], [494, 792]], o: [[238, 736], [372, 736], [284, 792]], r: [[231, 662], [307, 662], [368, 662]], p: [[281, 330], [414, 330], [562, 330]], b: [[646, 294], [738, 294], [700, 330]], g: [[764, 638], [742, 758], [740, 706]] }
 const GROW = { r: [16, 40, 64], p: [14, 28, 44], o: [12, 20, 28], y: [11, 18, 27], g: [11, 17, 25], b: [10, 16, 24] }
-const LABELS = [["o", 300, 810, "SHOPPING ST"], ["y", 560, 810, "OLD TOWN"], ["g", 742, 810, "VILLA HILL"], ["r", 290, 690.5, "DOWNTOWN"], ["p", 300, 208, "CITY CENTRE"], ["b", 706, 208, "BEACHFRONT"]]
+// District names: the two southern ones along the bottom; the others stand up the left and right
+// edges (a = angle), where the panel leaves them in view.
+const LABELS = [["o", 300, 810, "SHOPPING ST"], ["y", 560, 810, "OLD TOWN"],
+  ["p", 212, 318, "CITY CENTRE", -90], ["r", 212, 590, "DOWNTOWN", -90], ["b", 788, 318, "BEACHFRONT", 90], ["g", 788, 640, "VILLA HILL", 90]]
 // Batched drawing: within one band, everything of a kind shares a single <path>. z orders the kinds.
 let QB = {}, MSH = "", MR = Math.random
 const qa = (z, at, d) => { const k = z + at; QB[k] = (QB[k] || "") + d }
@@ -400,7 +403,7 @@ function middle() {
   // night: lamps along the streets, a ring of lights round the lake, fairy lights over the shops
   s += `<g class="ct-k ct-k-bl ct-nl" stroke-width="2.6"><path stroke-dasharray="0 31" d="M192,340H814M400,192V672M600,192V814M192,484H716M500,352V584M441,700V814M756,484Q762,540 750,592Q742,650 722,690Q712,718 750,718H814"/><ellipse cx="500" cy="640" rx="73" ry="45" stroke-dasharray="0 13"/><path stroke-width="2" stroke-dasharray="0 7" d="M192,739H434M192,760H434M452,744H520M612,300H810"/></g>`
     + glow(556, 757, 26) + glow(500, 600, 26) + [226, 314, 402].map(x => glow(x, 749, 32)).join("")
-  for (const [k, x, y, t] of LABELS) s += tx(x, y, t, 20, "dn " + TC[k], ' letter-spacing="2.5"')
+  for (const [k, x, y, t, a] of LABELS) { const l = tx(x, y, t, 20, "dn " + TC[k], ' letter-spacing="2.5"'); s += a ? rot(a, x, y, l) : l }
   return s
 }
 

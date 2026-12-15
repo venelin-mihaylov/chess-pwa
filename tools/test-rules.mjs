@@ -256,6 +256,46 @@ test("market: a trade turned down is offered to the rival, and rent doubles on a
   assert.equal(Mk.rentFor(s, 1, 7), 0)
 })
 
+test("market: from rules version 3 the turn ends once a turned-down place is settled", () => {
+  const offered = v => {
+    const s = Mk.newState(1, v)
+    s.pending = {kind: "buy", s: 1}
+    s.phase = "act"
+    Mk.apply(s, {t: "pass"})
+    return s
+  }
+  // Both pass: the turn moves on by itself.
+  let s = offered(3)
+  Mk.apply(s, {t: "pass"})
+  assert.equal(s.turn, "y")
+  assert.equal(s.phase, "roll")
+  assert.equal(s.owner[1], null)
+  // The rival buys it: it's theirs, and their turn.
+  s = offered(3)
+  Mk.apply(s, {t: "buy"})
+  assert.equal(s.owner[1], "y")
+  assert.equal(s.turn, "y")
+  // A rival who can't afford it isn't asked.
+  s = Mk.newState(1, 3)
+  s.pending = {kind: "buy", s: 1}
+  s.phase = "act"
+  s.cash.y = 5
+  Mk.apply(s, {t: "pass"})
+  assert.equal(s.pending, null)
+  assert.equal(s.turn, "y")
+  // Buying it yourself keeps your turn, to build or trade.
+  s = Mk.newState(1, 3)
+  s.pending = {kind: "buy", s: 1}
+  s.phase = "act"
+  Mk.apply(s, {t: "buy"})
+  assert.equal(s.turn, "r")
+  // Version 2 games, saved before, still need the End turn they recorded.
+  s = offered(2)
+  Mk.apply(s, {t: "pass"})
+  assert.equal(s.turn, "r")
+  assert.equal(Mk.check(s, {t: "end"}), null)
+})
+
 test("market: building needs the whole street; trades move crowns and trades", () => {
   const s = Mk.newState(2)
   s.owner[1] = s.owner[3] = "r"

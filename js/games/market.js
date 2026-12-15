@@ -4,6 +4,7 @@
 // The rules live in market/rules.js (pure); this file draws the board and takes the input.
 import {svgEl, animate} from "../grid-board.js"
 import * as R from "./market/rules.js"
+import {gamePrefs} from "../theme.js"
 import {SIZE, INNER, PAWN, boardMarkup, ownershipMarkup, tokenAt, pawnMarkup, cell, landmarkMarkup} from "./market/board.js"
 
 const {SPACES, GROUPS, other} = R
@@ -16,10 +17,13 @@ const crowns = n => `${n} coin${Math.abs(n) === 1 ? "" : "s"}`
 
 const isSeed = x => Number.isInteger(x) && x >= 0 && x < 2 ** 32
 function stateOf(saved) {
-  // Version 2 is the 32-space board; games from the first, smaller board can't be replayed on it.
-  if (!saved || saved.v !== 2 || !isSeed(saved.seed) || !Array.isArray(saved.actions) || saved.actions.length > 5000) throw new Error("bad market game")
-  return R.replay(saved.seed, saved.actions)
+  // Version 2 is the 32-space board (games from the first, smaller board can't be replayed on it);
+  // version 3 ends the turn once a turned-down place is settled. Each game replays by its own version.
+  if (!saved || ![2, 3].includes(saved.v) || !isSeed(saved.seed) || !Array.isArray(saved.actions) || saved.actions.length > 5000) throw new Error("bad market game")
+  return R.replay(saved.seed, saved.actions, versionOf(saved))
 }
+// A game with no moves yet plays by the newest rules.
+const versionOf = saved => (saved.actions.length ? saved.v : R.VERSION)
 const newSeed = () => (Math.random() * 2 ** 32) >>> 0
 
 function safeState(saved) {
@@ -105,6 +109,7 @@ function rollDice(box, dice, n, play) {
 
 function create(el, api) {
   let seed = newSeed()
+  let version = R.VERSION
   let actions = []
   let s = R.newState(seed)
 
@@ -215,6 +220,7 @@ function create(el, api) {
     }
     return api.commit(() => {
       actions.push(a)
+      held = false
       R.apply(s, a)
       if (a.t === "roll" || a.t === "end") picked = null
       show(true)
@@ -259,6 +265,7 @@ function create(el, api) {
       placeTokens()
       draw()
       sounds(animated)
+      autoRoll()
       return
     }
     moving = true
@@ -304,8 +311,24 @@ function create(el, api) {
     placeTokens()
     draw()
     sounds(true)
+    autoRoll()
   }
   const wait = ms => new Promise(r => setTimeout(r, ms))
+
+  // The "Roll by itself" setting: a moment after a turn starts on this phone, roll for its player.
+  // Only after a fresh move or at a new game, never after an undo or a reload, so undo still works.
+  let rollTimer = 0
+  let held = false        // after an undo or a load: wait for the next real move
+  function autoRoll() {
+    clearTimeout(rollTimer)
+    const ready = () => gamePrefs("market").dice === "auto" && !held && !s.over && !api.over() && !s.pending &&
+      s.phase === "roll" && myMove() && !trade && picked == null && !moving
+    if (!ready()) return
+    const n = actions.length
+    rollTimer = setTimeout(() => {
+      if (ready() && actions.length === n) act("roll")
+    }, 900)
+  }
 
   function sounds(animated) {
     if (!animated) return
@@ -474,32 +497,43 @@ function create(el, api) {
   function loadFrom(saved) {
     const st = stateOf(saved)
     seed = saved.seed
+    version = versionOf(saved)
     actions = saved.actions.map(a => JSON.parse(JSON.stringify(a)))
     s = st
   }
 
   return {
     reset() {
+      clearTimeout(rollTimer)
+      held = false
       anim++
       moving = false
       seed = newSeed()
+      version = R.VERSION
       actions = []
       s = R.newState(seed)
       picked = null
       trade = null
     },
     load(saved) {
+      clearTimeout(rollTimer)
+      // The other phone's next move continues this game: rolling by itself goes on. A reload, a saved
+      // game or a move taken back waits for the next real move.
+      const onward = saved.seed === seed && saved.actions.length > actions.length
+      held = saved.actions.length > 0 && !onward
       loadFrom(saved)
       picked = null
       trade = null
     },
-    save: () => ({v: 2, seed, actions: actions.map(a => JSON.parse(JSON.stringify(a)))}),
+    save: () => ({v: version, seed, actions: actions.map(a => JSON.parse(JSON.stringify(a)))}),
     turn: () => R.actor(s),
     plies: () => actions.length,
     undo() {
       if (!actions.length) return
+      clearTimeout(rollTimer)
+      held = true
       actions.pop()
-      s = R.replay(seed, actions)
+      s = R.replay(seed, actions, version)
       s.events = []
       picked = null
       trade = null
@@ -528,7 +562,10 @@ function create(el, api) {
         `<span class="count">${s.cash[side]} coins</span><span class="adv">${n} place${n === 1 ? "" : "s"}, worth ${R.worth(s, side)}</span>`)
       refreshSoon()
     },
-    prefsChanged: () => refreshSoon(),
+    prefsChanged: () => {
+      refreshSoon()
+      autoRoll()
+    },
   }
 }
 
@@ -550,6 +587,8 @@ export default {
   sideNames: {r: "White", y: "Black"},
   aspect: 1,
   features: {clock: false},
+  options: [{id: "dice", title: "Dice", help: "Roll by itself rolls for each player a moment after their turn starts.",
+    default: "tap", choices: [["tap", "Tap to roll"], ["auto", "Roll by itself"]]}],
   soundHelp: "Dice, footsteps round the city and coins changing hands.",
   reasons: {
     rounds: "The city closes after 20 rounds",

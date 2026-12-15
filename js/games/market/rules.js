@@ -5,6 +5,8 @@
 // Two players go round the city buying places. Land on a rival's place and you pay them;
 // own a whole street and you can build it up. Turn down a place and your rival may buy it
 // instead. After 20 rounds the richer player wins, unless one goes broke first.
+// Rules version 3: once a turned-down place is settled (the rival bought it or passed too, or
+// couldn't afford it), the turn ends by itself. Version 2 games, saved before, replay as they were.
 // (Internal kinds keep their first names: cross = Start, stocks = Traffic Jam, fair = City Park,
 // sheriff = Wrong Turn, crier = Breaking News, toll = Parking Fine, gate = transport, mill = energy.)
 
@@ -13,6 +15,8 @@ export const ROUNDS = 20
 export const START_CASH = 170
 export const PASS_BONUS = 25
 export const MAX_LEVEL = 3
+/** The rules version new games are played by (see above). */
+export const VERSION = 3
 export const other = s => (s === "r" ? "y" : "r")
 
 /** Streets: a full set doubles the rent and lets you build. build: cost of one upgrade. */
@@ -117,9 +121,9 @@ function shuffled(seed, n) {
 
 /* ---------- State ---------- */
 
-export function newState(seed) {
+export function newState(seed, v = VERSION) {
   return {
-    seed, turns: 0, turn: "r", phase: "roll",
+    v, seed, turns: 0, turn: "r", phase: "roll",
     pos: {r: 0, y: 0}, cash: {r: START_CASH, y: START_CASH}, stocks: {r: false, y: false},
     owner: SPACES.map(() => null), level: SPACES.map(() => 0), pawned: SPACES.map(() => false),
     pot: 0, dice: null, deck: shuffled(seed, 0), deckPos: 0, shuffles: 0,
@@ -348,16 +352,21 @@ export function apply(s, a) {
       s.owner[p.s] = who
       s.events.push({bought: p.s, side: who})
       s.pending = null
+      if (p.kind === "offer") settled(s)
       break
     }
     case "pass":
       // Turned down: the rival may buy it at the same price.
       if (p.kind === "buy") {
-        s.pending = {kind: "offer", s: p.s, to: other(me)}
         s.events.push({declined: p.s, side: me})
+        if (s.v >= 3 && s.cash[other(me)] < SPACES[p.s].price) {
+          s.pending = null
+          settled(s)
+        } else s.pending = {kind: "offer", s: p.s, to: other(me)}
       } else {
         s.pending = null
         s.events.push({declined: p.s, side: p.to})
+        settled(s)
       }
       break
     case "build":
@@ -410,6 +419,14 @@ export function apply(s, a) {
   return s
 }
 
+// A turned-down place is settled: from version 3 the turn ends there (unless its player is in debt).
+function settled(s) {
+  if (s.v >= 3 && s.cash[s.turn] >= 0) {
+    s.events.push({ended: s.turn})
+    nextTurn(s)
+  }
+}
+
 function nextTurn(s) {
   s.turns += 1
   s.dice = null
@@ -431,8 +448,8 @@ function nextTurn(s) {
 }
 
 /** Rebuild a game from its seed and actions. Throws if any action isn't allowed. */
-export function replay(seed, actions) {
-  const s = newState(seed)
+export function replay(seed, actions, v = VERSION) {
+  const s = newState(seed, v)
   for (const a of actions) apply(s, a)
   return s
 }

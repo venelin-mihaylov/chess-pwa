@@ -26,7 +26,7 @@ Moles lives in `js/games/moles.js` (the game loop, turns, weapons, physics and t
 Downtown: roll two dice, go round the 32 spaces of the city and buy the places you land on: six streets from Old Town
 (corner shop, bakery, café) and Shopping Street to Downtown, the City Centre, the Beachfront and Villa Hill, four transport
 hubs (train and bus station, ferry port, airport) whose rent grows with how many you own, and a solar and a wind farm
-whose rent follows the dice. A place you turn down is offered to your rival at the same price. Landing on a rival's place
+whose rent follows the dice. A place you turn down is offered to your rival at the same price, and once the place is settled the turn passes on. Landing on a rival's place
 costs rent; owning a whole street doubles it and lets you build two houses and then a hotel. Pawn places or sell houses to pay
 debts, haggle with coins and places, and mind the Breaking News cards, the parking fine, the wrong turn and the traffic
 jam; the City Park collects the fines for whoever lands there. After 20 rounds the player worth more wins, unless one goes
@@ -36,7 +36,7 @@ list of actions, replayed, so dice and cards come out the same after an undo, a 
 on a plot round a ring road, which is the track the white and black pawns walk. A river city with six districts fills
 the middle. Building on a street puts houses and then a hotel on its lots, and the matching district in the middle grows
 taller. The light theme shows the city by day; dark, OLED and the Midnight board show it at night, with lit windows.
-It has no clocks.
+Its Dice setting (in the menu) can roll for each player by itself. It has no clocks.
 
 Sounds are synthesized with Web Audio, so there are no audio files.
 
