@@ -87,7 +87,7 @@ export const CARDS = [
   {text: "Take a tour of the nearest energy farm.", nearest: "mill"},
   {text: "Catch a ride to the nearest transport hub.", nearest: "gate"},
   {text: "Wrong lane! You're stuck in the Traffic Jam.", stocks: true},
-  {text: "Repairs: pay 3 coins for each upgrade you own.", repairs: 3},
+  {text: "Repairs: pay 3 coins for each house you own (a hotel counts as three).", repairs: 3},
   {text: "Go back three spaces.", back: 3},
   {text: "You're invited to the Sea-View Villa.", goto: TOP_VILLA},
   {text: "You find a wallet on the street. Collect 12 coins.", gain: 12},
@@ -300,7 +300,7 @@ export function check(s, a) {
     case "pawn":
       if (p) return "Not now"
       if (!mine(a.s) || s.pawned[a.s]) return "Can't pawn that"
-      return SPACES[a.s].kind === "trade" && groupOf(SPACES[a.s].group).some(i => s.level[i] > 0) ? "Sell the upgrades on this street first" : null
+      return SPACES[a.s].kind === "trade" && groupOf(SPACES[a.s].group).some(i => s.level[i] > 0) ? "Sell the houses on this street first" : null
     case "redeem":
       if (p) return "Not now"
       if (!mine(a.s) || !s.pawned[a.s]) return "Not pawned"

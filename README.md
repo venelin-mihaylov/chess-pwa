@@ -27,14 +27,16 @@ Downtown: roll two dice, go round the 32 spaces of the city and buy the places y
 (corner shop, bakery, café) and Shopping Street to Downtown, the City Centre, the Beachfront and Villa Hill, four transport
 hubs (train and bus station, ferry port, airport) whose rent grows with how many you own, and a solar and a wind farm
 whose rent follows the dice. A place you turn down is offered to your rival at the same price. Landing on a rival's place
-costs rent; owning a whole street doubles it and lets you build up to three upgrades. Pawn places or sell upgrades to pay
+costs rent; owning a whole street doubles it and lets you build two houses and then a hotel. Pawn places or sell houses to pay
 debts, haggle with coins and places, and mind the Breaking News cards, the parking fine, the wrong turn and the traffic
 jam; the City Park collects the fines for whoever lands there. After 20 rounds the player worth more wins, unless one goes
 broke first. The rules are pure (`js/games/market/rules.js`; the game's id is still `market`): a game is a seed plus the
 list of actions, replayed, so dice and cards come out the same after an undo, a reload or on the other phone. The board
-(`js/games/market/board.js`) is calm tiles tinted by their street (the first six colours of ColorBrewer Set 1), each with
-its own SVG icon (`js/games/market/icons.js`), which takes its colours from the theme; the middle of the board shows the
-space in play with its icon large and gently moving. The players are white and black pawns. It has no clocks.
+(`js/games/market/city.js`, styled by `css/city.css`) is one seaside city drawn in code: every place is its own building
+on a plot round a ring road, which is the track the white and black pawns walk. A river city with six districts fills
+the middle. Building on a street puts houses and then a hotel on its lots, and the matching district in the middle grows
+taller. The light theme shows the city by day; dark, OLED and the Midnight board show it at night, with lit windows.
+It has no clocks.
 
 Sounds are synthesized with Web Audio, so there are no audio files.
 

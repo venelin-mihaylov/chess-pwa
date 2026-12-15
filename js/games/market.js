@@ -4,11 +4,12 @@
 // The rules live in market/rules.js (pure); this file draws the board and takes the input.
 import {svgEl, animate} from "../grid-board.js"
 import * as R from "./market/rules.js"
-import {SIZE, INNER, boardMarkup, ownershipMarkup, tokenAt, pawnMarkup, cell, tileStyle} from "./market/board.js"
-import {ICONS, CARD, VIEWBOX} from "./market/icons.js"
+import {SIZE, INNER, PAWN, boardMarkup, ownershipMarkup, tokenAt, pawnMarkup, cell, landmarkMarkup} from "./market/board.js"
 
 const {SPACES, GROUPS, other} = R
 const esc = t => String(t).replace(/[&<>"]/g, c => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;"})[c])
+// What stands on a place, by build level.
+const LEVELS = ["", "1 house", "2 houses", "Hotel"]
 const crowns = n => `${n} coin${Math.abs(n) === 1 ? "" : "s"}`
 
 /* ---------- Saved games ---------- */
@@ -32,10 +33,10 @@ function safeState(saved) {
 /* ---------- Thumbnails ---------- */
 
 function miniBoard(s, cls = "") {
-  return `<svg class="mini mk-board ${cls}" viewBox="0 0 ${SIZE} ${SIZE}" aria-hidden="true">${boardMarkup()}<g>${ownershipMarkup(s)}</g>` +
+  return `<svg class="mini mk-board city ${cls}" viewBox="0 0 ${SIZE} ${SIZE}" aria-hidden="true">${boardMarkup()}<g>${ownershipMarkup(s)}</g>` +
     `<g class="mk-tokens">${["r", "y"].map(side => {
       const p = tokenAt(s.pos[side], side, s.pos.r === s.pos.y)
-      return `<g transform="translate(${p.x} ${p.y})">${pawnMarkup(side, 0.95)}</g>`
+      return `<g transform="translate(${p.x} ${p.y})">${pawnMarkup(side, PAWN * 1.3)}</g>`
     }).join("")}</g></svg>`
 }
 
@@ -116,7 +117,7 @@ function create(el, api) {
   let moving = false
 
   el.textContent = ""
-  el.classList.add("mk-host")
+  el.classList.add("mk-host", "city")
   const svg = svgEl("svg", {viewBox: `0 0 ${SIZE} ${SIZE}`, class: "grid-board mk-board", role: "img", "aria-label": "City board"}, el)
   svg.innerHTML = boardMarkup()
   const own = svgEl("g", {class: "mk-owners"}, svg)
@@ -124,37 +125,18 @@ function create(el, api) {
   const tokens = {}
   for (const side of ["r", "y"]) {
     tokens[side] = svgEl("g", {class: "mk-token"}, svg)
-    tokens[side].innerHTML = pawnMarkup(side, 0.85)
+    tokens[side].innerHTML = pawnMarkup(side, PAWN)
   }
-  // The middle of the board: a big moving picture of the place in play, with the panel over it.
-  const view = document.createElement("div")
-  view.className = "mk-view"
-  view.setAttribute("aria-hidden", "true")
+  // The middle of the board, inside the ring road: the panel, over the city's north side.
   const centre = document.createElement("div")
   centre.className = "mk-centre"
-  el.append(view, centre)
+  el.append(centre)
   const inset = v => `${(v / SIZE) * 100}%`
-  for (const box of [view, centre]) Object.assign(box.style, {left: inset(INNER.x), top: inset(INNER.y), width: inset(INNER.w), height: inset(INNER.h)})
-  let viewAt = -1
-  function drawView() {
-    // The space being looked at, else where the player who acts now stands.
-    const at = picked != null ? picked : s.pos[me()]
-    if (at !== viewAt) {
-      viewAt = at
-      const sp = SPACES[at]
-      // The space's icon, large and gently moving, on its street colour.
-      view.innerHTML = `<div class="mk-stage" style="${tileStyle(at)}"><svg viewBox="${VIEWBOX}" class="mk-big live">${ICONS[sp.name] || ""}</svg>` +
-        `<div class="mk-caption">${sp.group ? `<i></i>${esc(GROUPS[sp.group].name)} · ` : ""}${esc(sp.name)}</div></div>`
-      layoutView()
-    }
-    view.classList.toggle("flip", centre.classList.contains("flip"))
-  }
-  // Keep the big icon in the room the panel leaves free.
-  function layoutView() {
-    const ui = centre.querySelector(".mk-ui")
-    const room = ui ? Math.max(0.3, 1 - ui.offsetHeight / Math.max(1, centre.offsetHeight) - 0.04) : 0.7
-    view.style.setProperty("--room", room.toFixed(3))
-  }
+  Object.assign(centre.style, {left: inset(INNER.x), top: inset(INNER.y), width: inset(INNER.w), height: inset(INNER.h)})
+  // The place the panel shows: the one being looked at, else where the player who acts now stands.
+  // While a pawn walks it keeps showing the last place, so the picture doesn't run ahead of it.
+  let shown = 0
+  const landmark = (i, cls = "") => `<div class="mk-lm ${cls}" aria-hidden="true">${landmarkMarkup(i)}</div>`
 
   svg.addEventListener("pointerdown", e => {
     if (e.button > 0) return
@@ -183,7 +165,7 @@ function create(el, api) {
       if (!side) return api.toast("Nobody owns that yet")
       if (R.check(s, {t: "offer", give: {cash: 0, spaces: side === s.turn ? [i] : []}, get: {cash: 0, spaces: side === s.turn ? [] : [i]}})) {
         api.play("illegal")
-        return api.toast("Sell the upgrades on that street first")
+        return api.toast("Sell the houses on that street first")
       }
       const set = side === s.turn ? trade.give : trade.get
       if (set.has(i)) set.delete(i)
@@ -335,10 +317,9 @@ function create(el, api) {
     if (ev.some(e => e.refused || e.declined != null)) api.play("move")
   }
 
-  // A drawn card, with its picture.
+  // A drawn card.
   function cardMarkup(text) {
-    const pic = `<svg viewBox="${VIEWBOX}" aria-hidden="true" style="${tileStyle(SPACES.findIndex(x => x.kind === "crier"))}">${CARD}</svg>`
-    return `<blockquote class="mk-card">${pic}<div><span>Breaking News</span>${esc(text)}</div></blockquote>`
+    return `<blockquote class="mk-card"><span>Breaking News</span>${esc(text)}</blockquote>`
   }
 
   // What just happened, in words.
@@ -353,8 +334,8 @@ function create(el, api) {
       else if (e.pay && e.to !== "bank") out.push(`${name(e.from)} paid ${e.to === "pot" ? "the City Park fund" : name(e.to)} ${crowns(e.pay)}.`)
       else if (e.bought != null) out.push(`${name(e.side)} bought the ${esc(SPACES[e.bought].name)}.`)
       else if (e.declined != null) out.push(`${name(e.side)} passed on the ${esc(SPACES[e.declined].name)}.`)
-      else if (e.built != null) out.push(`${name(e.side)} built on the ${esc(SPACES[e.built].name)}.`)
-      else if (e.sold != null) out.push(`${name(e.side)} sold an upgrade on the ${esc(SPACES[e.sold].name)}.`)
+      else if (e.built != null) out.push(`${name(e.side)} built ${s.level[e.built] === 3 ? "a hotel" : "a house"} on the ${esc(SPACES[e.built].name)}.`)
+      else if (e.sold != null) out.push(`${name(e.side)} sold a ${s.level[e.sold] === 2 ? "hotel" : "house"} on the ${esc(SPACES[e.sold].name)}.`)
       else if (e.pawned != null) out.push(`${name(e.side)} pawned the ${esc(SPACES[e.pawned].name)}.`)
       else if (e.redeemed != null) out.push(`${name(e.side)} redeemed the ${esc(SPACES[e.redeemed].name)}.`)
       else if (e.missed) out.push(`${name(e.missed)} sits out a turn in the traffic jam.`)
@@ -375,8 +356,8 @@ function create(el, api) {
     if (sp.kind === "trade") {
       const r = l => R.rentAt(sp.price, l)
       rows = `<table class="mk-rents"><tr><td>Rent</td><td>${r(0)}</td></tr><tr><td>Whole street</td><td>${r(0) * 2}</td></tr>` +
-        [1, 2, 3].map(l => `<tr${o && s.level[i] === l ? ` class="on"` : ""}><td>${"⌂".repeat(l)} upgrade${l > 1 ? "s" : ""}</td><td>${r(l)}</td></tr>`).join("") +
-        `</table><p class="mk-small">Upgrade ${R.buildCost(i)} · pawn for ${R.pawnValue(i)}</p>`
+        [1, 2, 3].map(l => `<tr${o && s.level[i] === l ? ` class="on"` : ""}><td>${LEVELS[l]}</td><td>${r(l)}</td></tr>`).join("") +
+        `</table><p class="mk-small">Build for ${R.buildCost(i)} · pawn for ${R.pawnValue(i)}</p>`
     } else if (sp.kind === "gate") {
       rows = `<table class="mk-rents">${R.GATE_RENT.map((r, k) => `<tr><td>Owner has ${k + 1} hub${k ? "s" : ""}</td><td>${r}</td></tr>`).join("")}</table>` +
         `<p class="mk-small">Pawn for ${R.pawnValue(i)}</p>`
@@ -397,10 +378,10 @@ function create(el, api) {
     let btns = ""
     if (o && o === s.turn && !s.pending && !s.over && myMove()) {
       const b = (t, label) => R.check(s, {t, s: i}) ? "" : `<button type="button" data-do="${t}" data-arg="${i}">${label()}</button>`
-      btns = b("build", () => `Build (${R.buildCost(i)})`) + b("sell", () => `Sell upgrade (+${Math.floor(R.buildCost(i) / 2)})`) +
+      btns = b("build", () => `Build (${R.buildCost(i)})`) + b("sell", () => `Sell ${s.level[i] === 3 ? "hotel" : "house"} (+${Math.floor(R.buildCost(i) / 2)})`) +
         b("pawn", () => `Pawn (+${R.pawnValue(i)})`) + b("redeem", () => `Redeem (${R.redeemCost(i)})`)
     }
-    return `<div class="mk-detail"><h3>${esc(sp.name)}</h3>${head}${owner}${rows}` +
+    return `<div class="mk-detail"><div class="mk-main">${landmark(i)}<div class="mk-side"><h3>${esc(sp.name)}</h3>${head}${owner}</div></div>${rows}` +
       `<div class="mk-actions">${btns}<button type="button" class="ghost" data-do="close">Close</button></div></div>`
   }
 
@@ -450,7 +431,7 @@ function create(el, api) {
         prompt = `<div class="mk-offer">${dealText(p.give, p.get, s.turn)}</div>`
         btns = b("accept", "Accept", "primary") + b("decline", "Decline", "ghost")
       } else if (s.cash[who] < 0) {
-        prompt = `${name(who)} owes ${crowns(-s.cash[who])}. Sell upgrades or pawn places (tap them), or give up.`
+        prompt = `${name(who)} owes ${crowns(-s.cash[who])}. Sell houses or pawn places (tap them), or give up.`
         btns = b("concede", "Give up", "ghost")
       } else if (s.phase === "roll") {
         prompt = s.turns === 0 ? `${name(who)} goes first.` : `${name(who)} to roll.`
@@ -469,16 +450,15 @@ function create(el, api) {
       }
       if (busy) btns = ""
       const head = `<div class="mk-head"><span>Round ${R.round(s)} of ${R.ROUNDS}</span><span>City Park ${s.pot}</span></div>`
-      body = head + dice +
+      if (!busy) shown = s.pos[who]
+      // The place in play beside the dice and what just happened; a card, the question and the buttons below.
+      const told = lines.length && !busy ? `<div class="mk-story">${lines.map(l => `<p>${l}</p>`).join("")}</div>` : ""
+      body = head + `<div class="mk-main">${landmark(shown)}<div class="mk-side">${dice}${told}</div></div>` +
         (card && !busy ? cardMarkup(card) : "") +
-        (lines.length && !busy ? `<div class="mk-story">${lines.map(l => `<p>${l}</p>`).join("")}</div>` : "") +
         (prompt && !busy ? `<p class="mk-prompt">${prompt}</p>` : "") +
         (btns ? `<div class="mk-actions">${btns}</div>` : "")
     }
     centre.innerHTML = `<div class="mk-ui">${body}</div>`
-    // While a token walks, the big picture waits for it to arrive.
-    if (!busy) drawView()
-    layoutView()
   }
 
   let refreshQueued = false
