@@ -624,6 +624,8 @@ export default {
   features: {clock: false},
   options: [{id: "dice", title: "Dice", help: "Roll by itself rolls for each player a moment after their turn starts.",
     default: "tap", choices: [["tap", "Tap to roll"], ["auto", "Roll by itself"]]},
+    {id: "life", title: "City life", help: "How much the city moves. Calm keeps a few turbines, boats and cars; Still saves the most battery.",
+      default: "lively", choices: [["lively", "Lively"], ["calm", "Calm"], ["still", "Still"]]},
     {id: "rounds", title: "Rounds", help: "How long the city stays open before the richer player wins. With no limit, the game goes on until a player runs out of coins. A game under way keeps its own.",
       default: "20", choices: [["10", "10 rounds"], ["20", "20 rounds"], ["30", "30 rounds"], ["50", "50 rounds"], ["0", "No limit"]]}],
   soundHelp: "Dice, footsteps round the city and coins changing hands.",

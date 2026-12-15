@@ -37,7 +37,9 @@ on a plot round a ring road, which is the track the players walk: a girl in mage
 (`js/games/market/players.js`). A place you own has its plot painted in your colour, under the building. A river city
 with six districts fills the middle. Building on a street puts houses and then a hotel on its lots, and the matching district in the middle grows
 taller. The light theme shows the city by day; dark, OLED and the Midnight board show it at night, with lit windows.
-Its Dice setting (in the menu) can roll for each player by itself. It has no clocks.
+The middle is a living city (people, trams, cars that stop at crossings, boats, gulls, a turning crane and Ferris
+wheel, lights switching on at night); its City life setting turns this down to a few turbines, boats and cars (Calm) or
+stops it (Still), as does the system's reduced-motion setting. Its Dice setting (in the menu) can roll for each player by itself. It has no clocks.
 
 Sounds are synthesized with Web Audio, so there are no audio files.
 
