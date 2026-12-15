@@ -71,10 +71,10 @@ export function tokenAt(i, side, both) {
   if (!both) return tokenPos(i, side, false)
   // The characters are wider than the old pawns, so two on one space stand further apart.
   const one = tokenPos(i, side, false), two = tokenPos(i, side, true)
-  return {x: one.x + (two.x - one.x) * 1.5, y: one.y + (two.y - one.y) * 1.5}
+  return {x: one.x + (two.x - one.x) * 1.3, y: one.y + (two.y - one.y) * 1.3}
 }
 /** Character size on the board. */
-export const PAWN = 0.62
+export const PAWN = 0.52
 
 /** A player's character, feet at (0, 0): the girl ("r", who moves first) or the boy. */
 export const pawnMarkup = (side, scale = 1) => characterMarkup(side, scale)
