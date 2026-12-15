@@ -4,7 +4,7 @@
 // The rules live in market/rules.js (pure); this file draws the board and takes the input.
 import {svgEl, animate} from "../grid-board.js"
 import * as R from "./market/rules.js"
-import {gamePrefs} from "../theme.js"
+import {gamePrefs, savePrefs} from "../theme.js"
 import {SIZE, INNER, PAWN, boardMarkup, ownershipMarkup, tokenAt, pawnMarkup, cell, landmarkMarkup} from "./market/board.js"
 
 const {SPACES, GROUPS, other} = R
@@ -186,6 +186,13 @@ function create(el, api) {
     const i = Number(arg)
     switch (what) {
       case "close": picked = null; return draw()
+      case "fold": {
+        // Fold the panel down to the question and its buttons, to see the whole city (kept as a setting).
+        const gp = gamePrefs("market")
+        gp.fold = gp.fold === "1" ? "" : "1"
+        savePrefs()
+        return draw()
+      }
       case "trade":
         trade = {give: new Set(), get: new Set(), giveCash: 0, getCash: 0}
         picked = null
@@ -472,14 +479,24 @@ function create(el, api) {
         prompt = `${name(who)} is playing on the other phone.`
       }
       if (busy) btns = ""
-      const head = `<div class="mk-head"><span>Round ${R.round(s)} of ${R.ROUNDS}</span><span>City Park ${s.pot}</span></div>`
+      const folded = gamePrefs("market").fold === "1"
+      const fold = `<button type="button" class="mk-fold" data-do="fold" aria-expanded="${!folded}" aria-label="${folded ? "Show the whole panel" : "Fold the panel"}">` +
+        `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${folded ? "M6 9l6 6 6-6" : "M6 15l6-6 6 6"}"/></svg></button>`
+      const head = `<div class="mk-head"><span>Round ${R.round(s)} of ${R.ROUNDS}</span><span>City Park ${s.pot}</span>${fold}</div>`
       if (!busy) shown = s.pos[who]
-      // The place in play beside the dice and what just happened; a card, the question and the buttons below.
       const told = lines.length && !busy ? `<div class="mk-story">${lines.map(l => `<p>${l}</p>`).join("")}</div>` : ""
-      body = head + `<div class="mk-main">${landmark(shown)}<div class="mk-side">${dice}${told}</div></div>` +
-        (card && !busy ? cardMarkup(card) : "") +
-        (prompt && !busy ? `<p class="mk-prompt">${prompt}</p>` : "") +
-        (btns ? `<div class="mk-actions">${btns}</div>` : "")
+      if (folded) {
+        // Folded: just the question (or the latest news) and the buttons; the dice still sound.
+        const line = busy ? "" : prompt || (card ? `Breaking News: ${esc(card)}` : lines[lines.length - 1] || "")
+        body = head + (line ? `<p class="mk-prompt">${line}</p>` : "") + (btns ? `<div class="mk-actions">${btns}</div>` : "") +
+          (dice ? `<div hidden>${dice}</div>` : "")
+      } else {
+        // The place in play beside the dice and what just happened; a card, the question and the buttons below.
+        body = head + `<div class="mk-main">${landmark(shown)}<div class="mk-side">${dice}${told}</div></div>` +
+          (card && !busy ? cardMarkup(card) : "") +
+          (prompt && !busy ? `<p class="mk-prompt">${prompt}</p>` : "") +
+          (btns ? `<div class="mk-actions">${btns}</div>` : "")
+      }
     }
     centre.innerHTML = `<div class="mk-ui">${body}</div>`
   }

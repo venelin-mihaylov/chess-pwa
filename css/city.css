@@ -113,6 +113,7 @@
 .city .ct-mtc{fill:var(--ct-mtc)}
 .city .ct-mtc2{fill:var(--ct-mtc2)}
 .city .ct-mlit{fill:var(--ct-mlit)}
+.city .ct-mwo{fill:var(--ct-mwo)}
 .city .ct-mgr2{fill:var(--ct-mgr2)}
 .city .ct-k-pth{stroke:var(--ct-pth)}
 .city .ct-k-mt1{stroke:var(--ct-mt1)}
@@ -166,3 +167,31 @@
 .city .ct-flag.b .cloth{fill:#18161b;stroke:#fbf7ee;stroke-width:4.6}
 .city .ct-flag.b .dot{fill:#fbf7ee}
 
+
+/* Ambient motion, on the main board only: the menu thumbnail (svg.mini) and the panel's landmark pictures (svg.ct-lm)
+   stay still, and so does everything when the reader asks for less motion. Transforms and opacity only; the resting
+   frame of every animation is the drawing as it stands. */
+.city .ct-an-blink{opacity:0}
+@media (prefers-reduced-motion: no-preference){
+.city svg.mk-board:not(.mini) .ct-an-spin{animation:ct-spin var(--t,12s) linear infinite}
+.city svg.mk-board:not(.mini) .ct-an-steam{animation:ct-steam var(--t,4.5s) ease-in-out infinite}
+.city svg.mk-board:not(.mini) .ct-an-puff{transform-box:fill-box;transform-origin:center;animation:ct-puff var(--t,5s) ease-out infinite}
+.city svg.mk-board:not(.mini) .ct-an-bob{transform-origin:1px 6px;animation:ct-bob var(--t,5s) ease-in-out infinite}
+.city svg.mk-board:not(.mini) .ct-an-wave{animation:ct-wave var(--t,6s) ease-in-out infinite}
+.city svg.mk-board:not(.mini) .ct-an-marq{animation:ct-marq var(--t,3.6s) ease-in-out infinite}
+.city svg.mk-board:not(.mini) .ct-an-blink{animation:ct-blink 3s ease-in-out infinite}
+.city svg.mk-board:not(.mini) .ct-an-park{opacity:0}
+.city svg.mk-board:not(.mini) .ct-an-car{transform:none;offset-rotate:auto;animation:ct-drive 84s linear infinite}
+.city svg.mk-board:not(.mini) .ct-an-c1{offset-path:path("M330,146H168Q146,146 146,168V832Q146,854 168,854H832Q854,854 854,832V168Q854,146 832,146Z")}
+.city svg.mk-board:not(.mini) .ct-an-c2{offset-path:path("M420,854H832Q854,854 854,832V168Q854,146 832,146H168Q146,146 146,168V832Q146,854 168,854Z")}
+.city svg.mk-board:not(.mini) .ct-an-c3{animation-duration:78s;offset-path:path("M612,168H818Q832,168 832,182V818Q832,832 818,832H182Q168,832 168,818V182Q168,168 182,168Z")}
+.city svg.mk-board:not(.mini) .ct-an-c4{animation-duration:78s;offset-path:path("M168,610V182Q168,168 182,168H818Q832,168 832,182V818Q832,832 818,832H182Q168,832 168,818Z")}
+}
+@keyframes ct-spin{to{transform:rotate(360deg)}}
+@keyframes ct-steam{0%{transform:translateY(0);opacity:1}60%{transform:translateY(-6px);opacity:0}61%{transform:translateY(3px);opacity:0}100%{transform:translateY(0);opacity:1}}
+@keyframes ct-puff{0%{transform:translate(0,0) scale(1);opacity:1}60%{transform:translate(3px,-7px) scale(1.35);opacity:0}61%{transform:translate(-1px,3px) scale(.7);opacity:0}100%{transform:translate(0,0) scale(1);opacity:1}}
+@keyframes ct-bob{0%,100%{transform:translateY(0) rotate(0deg)}25%{transform:translateY(-.6px) rotate(-3deg)}75%{transform:translateY(.6px) rotate(3deg)}}
+@keyframes ct-wave{0%,100%{transform:translateX(0);opacity:1}50%{transform:translateX(4px);opacity:.25}}
+@keyframes ct-marq{0%,100%{opacity:1}50%{opacity:calc(1 - .7*var(--ct-n))}}
+@keyframes ct-blink{0%,50%,100%{opacity:0}65%,85%{opacity:1}}
+@keyframes ct-drive{from{offset-distance:0%}to{offset-distance:100%}}

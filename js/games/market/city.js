@@ -36,6 +36,8 @@ const at = (x, y, s, body) => `<g transform="translate(${f(x)},${f(y)})${s !== 1
 const rot = (a, x, y, body) => `<g transform="rotate(${a} ${f(x)} ${f(y)})">${body}</g>`
 // run a drawing, put its shadows underneath it
 const draw = fn => { const keep = SH; SH = []; const b = fn(); const s = SH.join("") + b; SH = keep; return s }
+// Ambient motion: a group the stylesheet animates on the main board only (still elsewhere). t = its period.
+const an = (kind, t, body, ex = "") => `<g class="ct-an-${kind}" style="--t:${t}s${ex}">${body}</g>`
 const glow = (x, y, R, id = "gl") => `<circle cx="${f(x)}" cy="${f(y)}" r="${R}" fill="url(#ct-${id})" class="ct-nl"/>`
 
 /* ---------- the kit ---------- */
@@ -80,15 +82,16 @@ function parasol(x, y, cl, R = 9) {
 const lounger = (x, y, cl) => r(x, y, 5, 12, cl, 1.5) + r(x, y, 5, 3.5, "wt", 1)
 function person(x, y, cl) { SH.push(el(x + 2.5, y + 5, 3, 1.6, "shd")); return r(x - 2.2, y - 1, 4.4, 7, cl, 2) + c(x, y - 3, 2.4, "skin") }
 const lamp = (x, y) => glow(x, y, 30) + c(x, y, 2.4, "dk") + c(x, y, 1.5, "bl")
-const car = (x, y, ang, cl, s = 1, beam = false) => `<g transform="translate(${f(x)},${f(y)}) rotate(${ang})${s !== 1 ? ` scale(${s})` : ""}">${beam ? `<polygon points="10,-4 28,-8 28,8 10,4" fill="#ffe9a8" opacity=".16" class="ct-nl"/>` : ""}<rect x="-11" y="-5.5" width="22" height="11" rx="3.5" class="ct-${cl}"/><rect x="-6" y="-4" width="10" height="8" rx="2" class="ct-cg"/><g class="ct-nl"><rect x="-11.5" y="-4.5" width="1.6" height="2.6" fill="#ff3b30"/><rect x="-11.5" y="1.9" width="1.6" height="2.6" fill="#ff3b30"/><rect x="9.6" y="-4.5" width="1.6" height="2.6" fill="#fff6c8"/><rect x="9.6" y="1.9" width="1.6" height="2.6" fill="#fff6c8"/></g></g>`
+const car = (x, y, ang, cl, s = 1, beam = false, ex = "") => `<g${ex} transform="translate(${f(x)},${f(y)}) rotate(${ang})${s !== 1 ? ` scale(${s})` : ""}">${beam ? `<polygon points="10,-4 28,-8 28,8 10,4" fill="#ffe9a8" opacity=".16" class="ct-nl"/>` : ""}<rect x="-11" y="-5.5" width="22" height="11" rx="3.5" class="ct-${cl}"/><rect x="-6" y="-4" width="10" height="8" rx="2" class="ct-cg"/><g class="ct-nl"><rect x="-11.5" y="-4.5" width="1.6" height="2.6" fill="#ff3b30"/><rect x="-11.5" y="1.9" width="1.6" height="2.6" fill="#ff3b30"/><rect x="9.6" y="-4.5" width="1.6" height="2.6" fill="#fff6c8"/><rect x="9.6" y="1.9" width="1.6" height="2.6" fill="#fff6c8"/></g></g>`
 function turbine(x, g, H, R, a0) {
   SH.push(p([[x - 1, g], [x + 1, g], [x + H * .3, g + H * .2], [x + H * .3 - 2, g + H * .2 + 1]], "shd")); const hy = g - H
   let s = el(x, g, 7, 3, "g2") + p([[x - 3, g], [x + 3, g], [x + 1.4, hy], [x - 1.4, hy]], "l4") + p([[x, g], [x + 3, g], [x + 1.4, hy], [x, hy]], "sh")
-  for (let k = 0; k < 3; k++) { const a = a0 + k * Math.PI * 2 / 3, ca = Math.cos(a), sa = Math.sin(a); s += p([[x - 2.6 * sa, hy + 2.6 * ca], [x + R * ca, hy + R * sa], [x + 2.6 * sa, hy - 2.6 * ca]], "l4") }
-  return s + c(x, hy, 3.4, "l8")
+  let bl = ""
+  for (let k = 0; k < 3; k++) { const a = a0 + k * Math.PI * 2 / 3, ca = Math.cos(a), sa = Math.sin(a); bl += p([[x - 2.6 * sa, hy + 2.6 * ca], [x + R * ca, hy + R * sa], [x + 2.6 * sa, hy - 2.6 * ca]], "l4") }
+  return s + an("spin", f(R * .55), bl, `;transform-origin:${f(x)}px ${f(hy)}px`) + c(x, hy, 3.4, "l8")
 }
 const boat = (x, y, sail = "l4") => p([[x - 9, y], [x + 7, y], [x + 12, y + 3.5], [x + 7, y + 7], [x - 9, y + 7]], "l4") + r(x - 7, y + 1.5, 12, 4, "wf", 1) + r(x - .6, y - 15, 1.2, 18, "l8") + p([[x + 1.2, y - 14], [x + 1.2, y], [x + 10, y]], sail)
-const wave = (x, y) => r(x, y, 9, 1.6, "hl2", 1) + r(x + 5, y + 4, 7, 1.6, "hl2", 1)
+const wave = (x, y, t) => { const w = r(x, y, 9, 1.6, "hl2", 1) + r(x + 5, y + 4, 7, 1.6, "hl2", 1); return t ? an("wave", t, w) : w }
 function bus(x, g, cl) {
   return bx(x, g, 50, 12, 13, cl, cl, { e: 0 }) + r(x + 3, g - 23, 44, 8, "hl2", 2) + r(x + 4, g - 10, 34, 5, "win", 1) + r(x + 41, g - 10, 7, 6, "win", 1) + c(x + 10, g, 3, "dk") + c(x + 40, g, 3, "dk")
 }
@@ -122,7 +125,7 @@ const D = {
   1: () => bx(6, G, 48, 24, 44, "wa", "sy", { rt: "hip", aw: "sy", door: 20, win: [2, 3, 9, 9, 13], wt: 4 })
     + p([[35, 2], [40, 4], [32, 26], [27, 24]], "l7") + c(21, 11, 6.5, "tr2") + c(15, 15, 5, "tr") + c(27, 8, 4.5, "tr") + c(40, 14, 5, "l1")
     + p([[13, 16], [45, 16], [43, 42], [15, 42]], "l9") + p([[30, 16], [45, 16], [43, 42], [31, 42]], "sh") + r(18, 24, 9, 9, "l4", 1),
-  3: () => bx(3, G, 54, 28, 30, "wb", "sy", { rt: "gable", aw: "sy", door: 22 }) + r(48, 22, 8, 20, "wb") + r(47, 20, 10, 4, "rn") + c(53, 13, 4, "smk") + c(56, 6, 4, "smk")
+  3: () => bx(3, G, 54, 28, 30, "wb", "sy", { rt: "gable", aw: "sy", door: 22 }) + r(48, 22, 8, 20, "wb") + r(47, 20, 10, 4, "rn") + an("puff", 5, c(53, 13, 4, "smk")) + an("puff", 5, c(56, 6, 4, "smk"), ";animation-delay:-2.5s")
     + pa("M3,54 C3,32 12,26 24,26 C36,26 45,32 45,54 Z", "l7") + pa("M7,50 C7,35 14,30 24,30 C29,30 33,31 36,33 C28,33 14,36 7,50 Z", "hl2")
     + rot(24, 16, 42, r(14, 36, 4, 12, "l9", 2)) + rot(24, 25, 42, r(23, 35, 4, 13, "l9", 2)) + rot(24, 34, 42, r(32, 36, 4, 12, "l9", 2)),
   4: () => r(0, 90, 96, 10, "bal") + r(0, 92, 96, 1.4, "rl") + r(0, 97, 96, 1.4, "rl") + r(2, 82, 92, 6, "kb2", 1)
@@ -131,7 +134,7 @@ const D = {
     + [3, 34, 65].map(x => r(x, 84, 28, 12, "l5", 3) + r(x + 2, 84, 24, 2.4, "hl2", 1) + r(x + 3, 87.5, 22, 4, "win", 1)).join(""),
   5: () => bx(5, G, 50, 26, 34, "wa", "sy", { aw: "sy", door: 21 }) + el(30, 48, 21, 5, "l4") + el(30, 49.5, 14, 2.5, "sh")
     + ln("M45,26 q11,0 10,8 q-1,8 -12,8", "l4", 4) + pa("M13,20 L47,20 Q47,46 30,46 Q13,46 13,20Z", "l4") + pa("M30,20 L47,20 Q47,46 30,46Z", "sh")
-    + el(30, 20, 17, 4.5, "l4") + el(30, 20.4, 14, 3.2, "l7") + ln("M24,14 q-4,-4 0,-6.500 q3.500,-2.500 0,-5.500", "smk", 2.6) + ln("M35,14 q-4,-4 0,-6.500 q3.500,-2.500 0,-5.500", "smk", 2.6),
+    + el(30, 20, 17, 4.5, "l4") + el(30, 20.4, 14, 3.2, "l7") + an("steam", 4.5, ln("M24,14 q-4,-4 0,-6.500 q3.500,-2.500 0,-5.500", "smk", 2.6) + ln("M35,14 q-4,-4 0,-6.500 q3.500,-2.500 0,-5.500", "smk", 2.6)),
   6: () => r(2, 26, 92, 72, "rd", 6) + r(32, 28, 1.6, 34, "lnm") + r(62, 28, 1.6, 34, "lnm") + car(17, 46, -90, "a2", 1.5) + car(79, 46, -90, "a4", 1.5)
     + car(52, 80, -8, "l1", 2.3) + rot(-8, 52, 80, r(53, 70, 11, 14, "l3", 1) + r(55, 73, 7, 1.6, "ik") + r(55, 77, 7, 1.6, "ik") + c(33, 93, 6, "l3") + c(33, 93, 2.6, "ik"))
     + r(13.5, 26, 3, 14, "l8") + r(2, 2, 26, 26, "l2", 5) + tx(15, 24, "P", 24, "tw"),
@@ -145,7 +148,7 @@ const D = {
     + c(30, 26, 17, "l4") + c(30, 26, 12, "l8") + c(30, 26, 10, "l4"),
   19: () => bx(8, G, 44, 22, 52, "wc", "sp", { win: [3, 4, 6, 7, 11], wt: 7, seed: 1 }) + r(22, 84, 16, 12, "door", 1) + p([[17, 80], [43, 80], [46, 85], [14, 85]], "sp")
     + r(11, 33, 3, 6, "l7") + r(46, 33, 3, 6, "l7") + r(12, 4, 36, 17, "l7", 3) + r(10, 19, 40, 8, "l4", 2) + r(15, 12, 13, 9, "l4", 3) + r(32, 12, 13, 9, "l4", 3) + r(15, 19, 30, 2, "sh") + r(10, 23, 40, 12, "sp", 2),
-  20: s => (s ? r(0, 0, 96, 54, "se", 4) : "") + wave(4, 50) + wave(78, 6) + r(14, 44, 14, 26, "wf") + r(14, 44, 14, 3, "sh")
+  20: s => (s ? r(0, 0, 96, 54, "se", 4) : "") + wave(4, 50, 5) + wave(78, 6, 6.5) + r(14, 44, 14, 26, "wf") + r(14, 44, 14, 3, "sh")
     + p([[4, 30], [82, 30], [93, 34], [85, 46], [8, 46]], "l4") + p([[5.5, 39], [89.5, 39], [85, 46], [8, 46]], "l5") + r(12, 20, 62, 10, "wt", 2)
     + [0, 1, 2, 3, 4, 5, 6, 7].map(k => r(15 + k * 7.2, 23, 4.6, 4.6, "win", 1)).join("") + r(20, 12, 40, 8, "wd", 2) + r(44, 2, 11, 12, "l1", 1) + r(44, 2, 11, 3.5, "dk", 1)
     + bx(44, G, 48, 18, 20, "wc", "rn", { win: [1, 4, 7, 8], wt: 7 }) + r(44, 76, 48, 4, "l5") + car(21, 86, -90, "a3", 1.2),
@@ -172,7 +175,7 @@ const D = {
   13: () => r(0, 56, 76, 38, "rd", 4) + [15, 31, 47, 63].map(x => r(x, 58, 1.4, 14, "lnm")).join("") + bx(2, 54, 72, 24, 20, "wc", "sr") + r(2, 34, 72, 6, "sr") + r(6, 43, 48, 9, "win", 1) + r(58, 42, 10, 12, "door", 1) + r(52, 14, 12, 8, "wd", 1)
     + car(8, 66, -90, "a2", .95) + car(70, 66, -90, "a3", .95) + ln("M19,62 h7 l5,19 h21 l5,-15 h-28 M31,81 l-2,5 h24", "l4", 3.6) + ln("M19,62 h7", "l1", 4.4) + c(32, 90, 3.2, "l4") + c(50, 90, 3.2, "l4"),
   14: () => bx(4, S, 54, 26, 38, "wb", "sr") + [8, 21, 34, 47].map((x, k) => r(x, 57, 8, 10, ["l3", "l5", "l6", "l2"][k], 1)).join("") + r(17, 78, 9, 12, "door", 1) + r(31, 78, 9, 12, "door", 1)
-    + glow(30, 74, 34) + r(0, 68, 62, 9, "l4", 2) + [0, 1, 2, 3, 4, 5, 6, 7, 8].map(k => c(4.5 + k * 6.6, 72.5, 1.8, "bl")).join("")
+    + glow(30, 74, 34) + r(0, 68, 62, 9, "l4", 2) + an("marq", 3.6, [0, 1, 2, 3, 4, 5, 6, 7, 8].map(k => c(4.5 + k * 6.6, 72.5, 1.8, "bl")).join(""))
     + (SH.push(r(62, 30, 14, 62, "shd")), "") + r(58, 20, 14, 54, "sr", 3) + [0, 1, 2, 3, 4].map(k => c(65, 32 + k * 8.5, 2.4, "bl")).join("")
     + c(65, 14, 12, "l8") + c(65, 14, 2, "ik") + [0, 1, 2, 3, 4].map(k => c(65 + 6.6 * Math.cos(k * 1.2566 - 1.57), 14 + 6.6 * Math.sin(k * 1.2566 - 1.57), 2.7, "ik")).join(""),
   15: () => bx(6, S, 64, 26, 32, "we", "sr") + r(6, 58, 64, 5, "sr") + r(9, 66, 58, 7, "win", 1) + r(9, 77, 21, 10, "win", 1) + r(46, 77, 21, 10, "win", 1) + r(32, 76, 12, 14, "door", 1)
@@ -181,10 +184,10 @@ const D = {
   // --- right column
   25: () => (SH.push(el(66, 90, 12, 4, "shd")), "") + bx(4, S, 44, 22, 28, "wf", "sb", { rt: "gable", door: 28 }) + r(9, 70, 14, 10, "win", 1) + el(44, 76, 3.6, 13, "l3") + r(43.300, 64, 1.400, 24, "l4")
     + el(62, 46, 11.5, 42, "l1") + pa("M62,4 C57,16 54,32 54,46 C54,60 57,76 62,88 Z", "hl2") + r(61, 5, 2, 82, "l4") + r(51.5, 60, 21, 5, "l4"),
-  26: s => (s ? r(0, 0, 76, 96, "se", 6) : "") + wave(60, 8) + wave(8, 88) + r(0, 44, 72, 6, "wf") + r(0, 49, 72, 1.5, "sh") + [[24, 18, 26], [52, 18, 26], [24, 50, 26], [52, 50, 26]].map(q => r(q[0], q[1], 5, q[2], "wf")).join("")
-    + at(8, 34, 1.5, boat(0, 0)) + at(36, 34, 1.5, boat(0, 0, "l1")) + at(8, 76, 1.5, boat(0, 0, "l3")) + at(36, 76, 1.5, boat(0, 0, "l2")) + c(70, 47, 2.4, "dk") + glow(70, 47, 20) + c(70, 47, 1.4, "bl"),
+  26: s => (s ? r(0, 0, 76, 96, "se", 6) : "") + wave(60, 8, 5.6) + wave(8, 88, 7) + r(0, 44, 72, 6, "wf") + r(0, 49, 72, 1.5, "sh") + [[24, 18, 26], [52, 18, 26], [24, 50, 26], [52, 50, 26]].map(q => r(q[0], q[1], 5, q[2], "wf")).join("")
+    + at(8, 34, 1.5, an("bob", 4.6, boat(0, 0))) + at(36, 34, 1.5, an("bob", 5.8, boat(0, 0, "l1"))) + at(8, 76, 1.5, an("bob", 5.2, boat(0, 0, "l3"))) + at(36, 76, 1.5, an("bob", 6.4, boat(0, 0, "l2"))) + c(70, 47, 2.4, "dk") + glow(70, 47, 20) + c(70, 47, 1.4, "bl"),
   28: () => r(74, 0, 34, 96, "rd") + [4, 22, 76].map(y => r(90.2, y, 1.6, 12, "lnm")).join("") + [78, 84, 96, 102].map(x => r(x, 86, 2.6, 8, "lnm")).join("")
-    + bx(34, 70, 16, 12, 44, "wd", "rn") + (SH.push(r(34, 20, 24, 12, "shd")), "") + r(30, 14, 24, 12, "win", 2) + r(29, 9, 26, 6, "rn", 2) + r(41.3, 1, 1.4, 9, "l8") + c(42, 2.5, 2.2, "l1")
+    + bx(34, 70, 16, 12, 44, "wd", "rn") + (SH.push(r(34, 20, 24, 12, "shd")), "") + r(30, 14, 24, 12, "win", 2) + r(29, 9, 26, 6, "rn", 2) + r(41.3, 1, 1.4, 9, "l8") + c(42, 2.5, 2.2, "l1") + `<g class="ct-nl"><circle class="ct-an-blink" cx="42" cy="2.5" r="10" fill="url(#ct-gr)"/></g>`
     + bx(28, 94, 42, 16, 14, "wc", "rn", { win: [1, 5, 5, 6], wt: 4 })
     + (SH.push(p([[96, 46], [118, 60], [118, 64], [96, 57], [74, 64], [74, 60]], "shd")), "")
     + p([[91, 34], [113, 49], [113, 54], [91, 46], [69, 54], [69, 49]], "l4") + p([[91, 58], [101, 66], [101, 69], [91, 66], [81, 69], [81, 66]], "l5") + el(91, 42, 5, 25, "l4") + pa("M91,17 A5,25 0 0 1 91,67 Z", "sh") + el(91, 23, 2.6, 3, "win"),
@@ -283,6 +286,39 @@ function pblock(x, g, w, D, h, rc, wing = 13, wl = "mw") {
   qr("5", wl, ix, iy, iw, Math.min(h, ih)); qr("6", "sh", ix, iy, iw, Math.min(h, ih)); qw("6", "na", 4.4, ix + 3, iy + 5.5, iw - 6)
   if (ih > h) { qr("5", "mpk", ix, iy + h, iw, ih - h); qd("7", "mt1", 9, ix + iw * .3, iy + h + (ih - h) * .55); qd("8", "mt2", 5, ix + iw * .3 - 1.2, iy + h + (ih - h) * .55 - 1.3); if (iw > 40) { qd("7", "mt1", 8, ix + iw * .72, iy + h + (ih - h) * .45); qd("8", "mt2", 4.5, ix + iw * .72 - 1.1, iy + h + (ih - h) * .45 - 1.2) } }
 }
+// A house or shop of the two southern districts, drawn big enough to read on a phone.
+// o.t "f" = gable to the street, else eaves to the street; o.aw = awning colour (a shop); o.d = roof depth; o.k varies the windows.
+function hs(x, g, w, h, rc, o = {}) {
+  const wl = o.wl || "mw", wt = g - h, cx = x + w / 2, k = o.k || 0, e = 1.5
+  const win = (y, wh, skip = -1) => { const n = Math.max(2, Math.round((w - 8) / 10)), gx = (w - n * 4.6) / (n + 1); for (let j = 0; j < n; j++) if (j !== skip) qr("2", (j + k) % 3 ? "mwin" : "mwo", x + gx + j * (4.6 + gx), y, 4.6, wh) }
+  if (o.t === "f") {
+    const pk = o.pk ?? Math.round(w * .28), d = o.d ?? 8, sl = e * pk / (w / 2)
+    mshadow(x, g, w, d, h + pk * .5)
+    qp("1", wl, [[x, g], [x + w, g], [x + w, wt], [cx, wt - pk], [x, wt]])
+    qr("2", k % 2 ? "mwo" : "mwin", cx - 2.2, wt - pk * .5, 4.4, 4.4)
+    const L = [[x - e, wt + sl], [cx, wt - pk], [cx, wt - pk - d], [x - e, wt - d + sl]], Rr = [[x + w + e, wt + sl], [cx, wt - pk], [cx, wt - pk - d], [x + w + e, wt - d + sl]]
+    qp("3", rc, L); qp("3", rc, Rr); qp("4", "hl", L); qp("4", "sh2", Rr); qr("5", "hl2", cx - .8, wt - pk - d, 1.6, d)
+  } else {
+    const d = o.d ?? 13, X = x - e, W = w + 2 * e, Y = wt - d, D = d + e
+    mshadow(x, g, w, d, h)
+    qr("1", wl, x, wt, w, h)
+    qr("3", rc, X, Y, W, D); qr("4", "hl", X, Y, W, D / 2); qr("4", "sh", X, Y + D / 2, W, D / 2); qr("5", "hl2", X, Y + D / 2 - .8, W, 1.6); qr("5", "sh2", X + W - 1.3, Y, 1.3, D)
+  }
+  if (o.aw) {
+    win(g - 19.5, 5)
+    qr("2", "mlit", x + 3, g - 7.5, w - 6, 6); qr("3", "door", x + (k % 2 ? w - 10.5 : 5.5), g - 7.5, 5, 7.5)
+    qp("3", o.aw, [[x + 1.5, g - 13.5], [x + w - 1.5, g - 13.5], [x + w + 1, g - 7.5], [x - 1, g - 7.5]])
+    const m = Math.max(2, Math.round(w / 13)), bw = w / (2 * m + 1)
+    for (let j = 0; j < m; j++) { const a = x + (2 * j + 1) * bw; qp("4", "mwh", [[a + .6, g - 13.5], [a + bw - .6, g - 13.5], [a + bw, g - 7.5], [a, g - 7.5]]) }
+    qr("5", "sh", x + 1, g - 7.5, w - 2, 1.2)
+  } else {
+    const di = k % 2 ? 0 : Math.max(2, Math.round((w - 8) / 10)) - 1
+    win(g - 9.5, 5, di)
+    const n = Math.max(2, Math.round((w - 8) / 10)), gx = (w - n * 4.6) / (n + 1)
+    qr("3", "door", x + gx + di * (4.6 + gx) - .2, g - 8.5, 5, 8.5)
+    if (h >= 21) win(wt + 3.5, 5)
+  }
+}
 function middle() {
   const R = MR = rng(11); QB = {}; MSH = ""
   const T = [], PL = [], tree = (x, y, k = 1) => T.push([x, y, k]), palm = (x, y) => PL.push([x, y])
@@ -347,30 +383,20 @@ function middle() {
   terr(610, 636, [18, 16, 20, 16], 12, 11, ["mn2", "mn", "mtc"], { rt: "g", sm: 1, jh: 3 })
   b += qflush()
 
-  // ---- Shopping Street: two terraces of shops on a pedestrian street ----
-  const AW = ["mo", "mr", "mwh", "my", "mb", "mo", "mg"], SR = ["mo", "mo", "mn2", "mtc", "my"]
-  terr(192, 736, [22, 24, -28, 20, 24, 18, 22, 22, -28, 32], 14, 20, SR, { aws: AW, jh: 7, rt: "g" })
-  // ---- Old Town: crooked rows of small terracotta houses ----
-  const OT = ["mtc", "mtc2", "mtc", "my", "mtc2"]
-  const otRow = (g0, amp, skips) => {
-    let x = 450
-    while (x < 684) {
-      let w = 14 + Math.round(R() * 9); const sk = skips.find(a => x + w > a[0] && x < a[1])
-      if (sk) { if (sk[0] - x >= 10) w = sk[0] - x; else { x = sk[1]; continue } }
-      if (x + w > 692) w = 692 - x
-      mbx(x, g0 + Math.round(amp * Math.sin(x / 38 + g0) + R() * 2 - 1), w, 9 + Math.round(R() * 2), 8 + Math.round(R() * 3), OT[Math.floor(R() * 5)], { wl: R() < .5 ? "mw2" : "mw", rt: R() < .75 ? "g" : "n", sm: 1 }); x += w
-    }
-  }
-  otRow(712, 3, [[591, 609], [461, 487]])
+  // ---- Shopping Street: a few big shops with awnings on a pedestrian street, houses behind it ----
+  hs(192, 736, 44, 22, "mo", { aw: "mr", d: 15, k: 0 }); hs(266, 736, 34, 19, "mtc", { t: "f", aw: "mb", wl: "mwh", k: 1 })
+  hs(300, 737, 38, 24, "my", { aw: "mg", wl: "mw2", d: 13, k: 2 }); hs(338, 736, 32, 18, "mn2", { t: "f", aw: "mo", k: 3 }); hs(400, 736, 32, 22, "mo", { aw: "my", wl: "mwh", d: 15, k: 4 })
+  // ---- Old Town: three crooked rows of terracotta houses round the church and its square ----
+  hs(490, 722, 30, 12, "mtc", { t: "f", wl: "mw2", k: 1 }); hs(610, 721, 28, 14, "mtc2", { k: 2 }); hs(638, 723, 26, 12, "my", { t: "f", wl: "mwh", k: 0 }); hs(664, 721, 26, 15, "mtc", { wl: "mw2", k: 4 })
   b += qflush()
-  otRow(735, 3, [[591, 609], [522, 586], [631, 657]])
-  mbx(543, 736, 40, 13, 13, "mtc", { wl: "mw2", rt: "g", sm: 1 }); mbx(526, 736, 17, 13, 48, "mw2", { wl: "mw2", rows: 0 })
+  hs(450, 756, 34, 14, "mtc2", { k: 0 }); hs(484, 758, 34, 13, "mtc", { t: "f", wl: "mwh", pk: 8, k: 2 }); hs(610, 757, 19, 15, "my", { t: "f", wl: "mw2", k: 1 }); hs(660, 756, 30, 14, "mtc", { k: 3 })
+  hs(543, 737, 42, 16, "mtc", { wl: "mw2", d: 14, k: 1 }); mbx(526, 736, 17, 13, 48, "mw2", { wl: "mw2", rows: 0 })
   b += qflush() + p([[526, 675], [526, 688], [534.5, 657]], "mtc") + p([[543, 675], [543, 688], [534.5, 657]], "mtc2") + p([[526, 688], [543, 688], [534.5, 657]], "mtc2") + p([[534.5, 688], [543, 688], [534.5, 657]], "sh")
     + c(534.5, 698, 6.4, "mtc2") + glow(534.5, 698, 18) + c(534.5, 698, 5.2, "wt") + ln("M534.5,694.5v3.5h2.8", "l7", 1.2) + r(532, 710, 5, 8, "mwin", 2.5)
-  otRow(771, 3, [[591, 609], [522, 586]])
-  terr(192, 792, [24, 20, 22, 26, -28, 18, 24, 22, 20, 36], 13, 13, SR, { jh: 3, rt: "g", sm: 1 })
+  hs(192, 792, 32, 11, "mtc", { t: "f", wl: "mw2", k: 2 }); hs(224, 792, 30, 14, "mn2", { k: 0 }); hs(254, 792, 28, 11, "mo", { t: "f", wl: "mwh", k: 1 })
+  hs(312, 792, 34, 14, "mo", { wl: "mw2", k: 3 }); hs(346, 792, 30, 11, "mtc", { t: "f", k: 0 }); hs(376, 792, 28, 14, "my", { wl: "mwh", k: 2 }); hs(404, 792, 28, 11, "mn2", { t: "f", wl: "mw2", k: 4 })
+  hs(450, 792, 40, 14, "mtc", { wl: "mw2", k: 1 }); hs(610, 793, 26, 11, "mtc2", { t: "f", wl: "mwh", k: 3 }); hs(636, 791, 30, 14, "mtc", { k: 0 }); hs(666, 792, 24, 11, "my", { t: "f", wl: "mw2", k: 2 })
   b += qflush()
-  otRow(791, 0, [[591, 609], [493, 519]])
   // ---- Villa Hill: detached villas, each with its garden and pool ----
   const villa = (x, g, rc, px) => {
     s += r(x - 8, g - 30, 44, 50, "mpk", 6); mbx(x - 2, g, 30, 15, 11, rc, { wl: "mwh", rt: "h", sm: 1, rows: 1, e: 1 })
@@ -386,14 +412,16 @@ function middle() {
   for (let n = 0; n < 60; n++) { const q = RS[Math.floor(R() * RS.length)], x = q[0] + (R() - .5) * 50, y = q[1] + (R() - .5) * 50, d = dRiver(x, y); if (d > 16 && d < 23 && !(x > 440 && x < 698 && y > 684) && Math.abs(y - 484) > 13 && Math.abs(x - 600) > 13 && Math.abs(y - 592) > 9 && x > 575 && Math.hypot(x - 750, y - 592) > 12) tree(x, y, n % 3 ? 0 : 1) }
   for (let y = 362; y < 580; y += 18) if (Math.abs(y - 484) > 12) tree(500, y, 0)
   for (const x of [202, 380, 428]) tree(x, 683, 1)
-  for (const x of [214, 268, 330, 398]) tree(x, 752, 0)
-  for (const [x, y, k] of [[530, 763, 1], [460, 274, 1], [540, 274, 1], [460, 324, 1], [540, 324, 1], [244, 652, 0], [320, 652, 0], [380, 652, 0], [198, 803, 0], [404, 803, 0], [424, 803, 0], [456, 803, 0], [648, 803, 0], [662, 803, 1], [212, 200, 0], [392, 200, 0], [426, 318, 1], [574, 318, 1], [287, 250, 1], [299, 268, 0], [746, 448, 0], [800, 486, 1], [796, 560, 0], [766, 572, 1], [802, 640, 1], [760, 668, 0], [716, 728, 0], [806, 730, 1], [764, 790, 0], [700, 790, 1], [808, 790, 0]]) tree(x, y, k)
+  for (const x of [250, 384]) tree(x, 753, 1)
+  for (const [x, y, k] of [[530, 768, 1], [454, 712, 1], [640, 742, 1], [460, 274, 1], [540, 274, 1], [460, 324, 1], [540, 324, 1], [244, 652, 0], [320, 652, 0], [380, 652, 0], [198, 803, 0], [404, 803, 0], [424, 803, 0], [456, 803, 0], [648, 803, 0], [662, 803, 1], [212, 200, 0], [392, 200, 0], [426, 318, 1], [574, 318, 1], [287, 250, 1], [299, 268, 0], [746, 448, 0], [800, 486, 1], [796, 560, 0], [766, 572, 1], [802, 640, 1], [760, 668, 0], [716, 728, 0], [806, 730, 1], [764, 790, 0], [700, 790, 1], [808, 790, 0]]) tree(x, y, k)
   const SW = [7, 10, 13]
   for (const [x, y, k] of T) { const w = SW[k]; qd("0", "shd", w, x + w * .22, y + w * .2); qd("1", "mt1", w, x, y); qd("2", "mt2", f(w * .55), x - w * .13, y - w * .15) }
   for (const [x, y] of PL) { qd("0", "shd", 8, x + 5, y + 5); qr("0", "tk", x - 1, y, 2, 8); for (let k = 0; k < 6; k++) { const a = k * 1.047 - .3, ca = Math.cos(a), sa = Math.sin(a); qp(k % 2 ? "1" : "2", k % 2 ? "mt1" : "mt2", [[x - 2 * sa, y + 2 * ca], [x + 10 * ca, y + 10 * sa], [x + 2 * sa, y - 2 * ca]]) } }
   // street life: parasols and people on the pedestrian street, the square, the lake terrace
-  for (const [x, y, cl] of [[206, 743, "mo"], [226, 743, "mwh"], [284, 743, "mr"], [302, 743, "mwh"], [346, 743, "my"], [362, 743, "mo"], [412, 744, "mwh"], [246, 757, "my"], [352, 757, "mb"], [570, 748, "mwh"], [578, 760, "mo"], [566, 766, "my"], [486, 590, "mwh"], [514, 590, "mwh"], [640, 302, "mwh"], [690, 302, "mb"], [790, 302, "mwh"]]) { qd("0", "shd", 7, x + 1.6, y + 1.6); qd("1", cl, 7, x, y); qd("2", "mwh", 1.6, x, y) }
-  for (const [x, y, cl] of [[218, 754, "a1"], [240, 748, "a2"], [276, 756, "a6"], [296, 752, "a2"], [318, 746, "a1"], [338, 757, "a6"], [374, 752, "a2"], [390, 746, "a1"], [420, 756, "a6"], [470, 744, "a1"], [506, 748, "a2"], [540, 752, "a6"], [562, 744, "a1"], [500, 610, "a2"], [494, 596, "a1"], [612, 592, "a6"], [720, 591, "a1"], [250, 684, "a2"], [336, 684, "a6"], [600, 668, "a1"], [660, 304, "a2"], [748, 303, "a1"], [484, 300, "a6"], [520, 288, "a2"]]) { qd("3", cl, 3.2, x, y) }
+  for (const [x, y, cl] of [[486, 590, "mwh"], [514, 590, "mwh"], [640, 302, "mwh"], [690, 302, "mb"], [790, 302, "mwh"]]) { qd("0", "shd", 7, x + 1.6, y + 1.6); qd("1", cl, 7, x, y); qd("2", "mwh", 1.6, x, y) }
+  // fewer, bigger parasols before the shops and on the church square
+  for (const [x, y, cl, c2] of [[212, 750, "mr", "mwh"], [284, 751, "mwh", "mb"], [322, 751, "my", "mwh"], [416, 750, "mwh", "mo"], [574, 750, "mwh", "mtc"], [542, 780, "mo", "mwh"]]) { qd("0", "shd", 12, x + 2.6, y + 2.6); qd("1", cl, 12, x, y); qd("2", c2, 3.4, x, y) }
+  for (const [x, y, cl] of [[232, 756, "a1"], [266, 745, "a2"], [302, 757, "a6"], [346, 746, "a1"], [366, 757, "a2"], [402, 757, "a6"], [540, 748, "a6"], [566, 770, "a1"], [580, 764, "a2"], [500, 610, "a2"], [494, 596, "a1"], [612, 592, "a6"], [720, 591, "a1"], [250, 684, "a2"], [336, 684, "a6"], [600, 668, "a1"], [660, 304, "a2"], [748, 303, "a1"], [484, 300, "a6"], [520, 288, "a2"]]) { qd("3", cl, 3.2, x, y) }
   b += qflush()
   s += `<path class="ct-shd" d="${MSH}"/>` + b + x2; MSH = ""
   // fountains, boats on the lake, a bandstand
@@ -401,7 +429,7 @@ function middle() {
     + at(462, 648, .55, boat(0, 0)) + at(532, 656, .55, boat(0, 0, "l1")) + r(506, 624, 7, 3, "mwh", 1.5) + r(486, 660, 7, 3, "mwh", 1.5) + r(640, 670, 8, 3.2, "mwh", 1.6) + r(712, 560, 3.2, 8, "mwh", 1.6)
     + c(430, 672, 8, "mwh") + c(430, 672, 5, "mtc") + c(428.5, 670.5, 2.5, "hl2")
   // night: lamps along the streets, a ring of lights round the lake, fairy lights over the shops
-  s += `<g class="ct-k ct-k-bl ct-nl" stroke-width="2.6"><path stroke-dasharray="0 31" d="M192,340H814M400,192V672M600,192V814M192,484H716M500,352V584M441,700V814M756,484Q762,540 750,592Q742,650 722,690Q712,718 750,718H814"/><ellipse cx="500" cy="640" rx="73" ry="45" stroke-dasharray="0 13"/><path stroke-width="2" stroke-dasharray="0 7" d="M192,739H434M192,760H434M452,744H520M612,300H810"/></g>`
+  s += `<g class="ct-k ct-k-bl ct-nl" stroke-width="2.6"><path stroke-dasharray="0 31" d="M192,340H814M400,192V672M600,192V814M192,484H716M500,352V584M441,700V814M756,484Q762,540 750,592Q742,650 722,690Q712,718 750,718H814"/><ellipse cx="500" cy="640" rx="73" ry="45" stroke-dasharray="0 13"/><path stroke-width="2" stroke-dasharray="0 7" d="M192,739H434M192,760H434M524,741H588M612,300H810"/></g>`
     + glow(556, 757, 26) + glow(500, 600, 26) + [226, 314, 402].map(x => glow(x, 749, 32)).join("")
   for (const [k, x, y, t, a] of LABELS) { const l = tx(x, y, t, 20, "dn " + TC[k], ' letter-spacing="2.5"'); s += a ? rot(a, x, y, l) : l }
   return s
@@ -434,7 +462,10 @@ export function cityMarkup() {
   }
   let top = ""
   for (let v = 150; v <= 850; v += 100) top += lamp(v, 124) + lamp(v, 876) + lamp(124, v) + lamp(876, v)
-  top += car(330, 146, 180, "a1", 1, true) + car(612, 168, 0, "a4", 1, true) + car(168, 610, -90, "a3", 1, true) + car(146, 320, 90, "a5", 1, true) + car(832, 310, -90, "a6", 1, true) + car(854, 660, 90, "a2", 1, true) + car(420, 854, 0, "a4", 1, true) + car(715, 832, 180, "a1", 1, true)
+  // Traffic. At rest eight cars stand on the ring road; with motion on, four of them drive round it
+  // (each along its own lane, see .ct-an-car in city.css) and the other four leave the road clear.
+  const go = n => ` class="ct-an-car ct-an-c${n}"`, park = ` class="ct-an-park"`
+  top += car(330, 146, 180, "a1", 1, true, go(1)) + car(612, 168, 0, "a4", 1, true, go(3)) + car(168, 610, -90, "a3", 1, true, go(4)) + car(146, 320, 90, "a5", 1, true, park) + car(832, 310, -90, "a6", 1, true, park) + car(854, 660, 90, "a2", 1, true, park) + car(420, 854, 0, "a4", 1, true, go(2)) + car(715, 832, 180, "a1", 1, true, park)
   return s + `<g class="ct-top">${top}</g>`
 }
 
