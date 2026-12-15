@@ -5,7 +5,7 @@
 import {svgEl, animate} from "../grid-board.js"
 import * as R from "./market/rules.js"
 import {gamePrefs, savePrefs} from "../theme.js"
-import {SIZE, INNER, PAWN, boardMarkup, ownershipMarkup, tokenAt, pawnMarkup, cell, landmarkMarkup} from "./market/board.js"
+import {SIZE, INNER, PAWN, boardMarkup, ownership, placeUnder, tokenAt, pawnMarkup, characterSvg, cell, landmarkMarkup} from "./market/board.js"
 
 const {SPACES, GROUPS, other} = R
 const esc = t => String(t).replace(/[&<>"]/g, c => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;"})[c])
@@ -37,10 +37,11 @@ function safeState(saved) {
 /* ---------- Thumbnails ---------- */
 
 function miniBoard(s, cls = "") {
-  return `<svg class="mini mk-board city ${cls}" viewBox="0 0 ${SIZE} ${SIZE}" aria-hidden="true">${boardMarkup()}<g>${ownershipMarkup(s)}</g>` +
+  const {under, over} = ownership(s)
+  return `<svg class="mini mk-board city ${cls}" viewBox="0 0 ${SIZE} ${SIZE}" aria-hidden="true">${boardMarkup(under)}<g>${over}</g>` +
     `<g class="mk-tokens">${["r", "y"].map(side => {
       const p = tokenAt(s.pos[side], side, s.pos.r === s.pos.y)
-      return `<g transform="translate(${p.x} ${p.y})">${pawnMarkup(side, PAWN * 1.3)}</g>`
+      return `<g transform="translate(${p.x} ${p.y})">${pawnMarkup(side, PAWN * 1.25)}</g>`
     }).join("")}</g></svg>`
 }
 
@@ -247,7 +248,9 @@ function create(el, api) {
   }
 
   function drawBoard() {
-    own.innerHTML = ownershipMarkup(s)
+    const {under, over} = ownership(s)
+    placeUnder(svg, under)
+    own.innerHTML = over
     marks.textContent = ""
     const ring = (i, cls) => {
       const c = cell(i)
@@ -575,7 +578,7 @@ function create(el, api) {
     info(side, box) {
       box.textContent = ""
       const n = SPACES.filter((_, i) => s.owner[i] === side).length
-      box.insertAdjacentHTML("beforeend", `<svg class="mini-disc" viewBox="-28 -68 56 76" aria-hidden="true">${pawnMarkup(side)}</svg>` +
+      box.insertAdjacentHTML("beforeend", characterSvg(side, "mini-disc") +
         `<span class="count">${s.cash[side]} coins</span><span class="adv">${n} place${n === 1 ? "" : "s"}, worth ${R.worth(s, side)}</span>`)
       refreshSoon()
     },
@@ -601,7 +604,7 @@ export default {
   title: "Downtown",
   blurb: "Buy places round the city, charge rent, outdeal your rival.",
   sides: ["r", "y"],
-  sideNames: {r: "White", y: "Black"},
+  sideNames: {r: "Girl", y: "Boy"},
   aspect: 1,
   features: {clock: false},
   options: [{id: "dice", title: "Dice", help: "Roll by itself rolls for each player a moment after their turn starts.",

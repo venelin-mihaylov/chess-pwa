@@ -1,43 +1,80 @@
 // Downtown board: the city (./city.js) with the game's marks on it.
 // Space 0 (Start) is the bottom-right corner; play runs clockwise: left along the bottom,
-// up the left side, right along the top, down the right side. Pawns walk the ring road.
+// up the left side, right along the top, down the right side. The players walk the ring road.
 import {N} from "./rules.js"
-import {cityMarkup, developmentMarkup, ownerMarkup, tokenPos, cell, SIZE} from "./city.js"
+import {cityMarkup, developmentMarkup, tokenPos, cell, SIZE} from "./city.js"
+import {characterMarkup, ownedMarkup} from "./players.js"
 export {cell, SIZE}
 export {landmarkMarkup} from "./city.js"
+export {characterSvg} from "./players.js"
 
 /** The middle of the board, inside the ring road: where the panel sits. */
 export const INNER = {x: 186, y: 186, w: 628, h: 628}
 
 // The city never changes, so it is drawn once.
 let city = null
-/** The board's fixed parts: the city, its plots and prices. Each space is a `.mk-space[data-i]`. */
-export const boardMarkup = () => (city ??= cityMarkup())
+const base = () => (city ??= cityMarkup())
 
-/** What changes in play: houses and hotels (and the districts that grow with them), pawned places, owner flags. */
-export function ownershipMarkup(s) {
-  let out = developmentMarkup(s.level)
+/** What owning shows, for a state: {under: {i: markup}} goes below each owned place's building (its plot
+ * painted in the owner's colour); over (houses and hotels, the districts that grow with them, pawned
+ * places) goes above the city. */
+export function ownership(s) {
+  const under = {}
+  let over = developmentMarkup(s.level)
   for (let i = 0; i < N; i++) {
     const o = s.owner[i]
     if (!o) continue
+    const m = ownedMarkup(i, o, s.pawned[i])
+    if (m.under) under[i] = m.under
     if (s.pawned[i]) {
       const c = cell(i)
-      out += `<rect class="mk-pawned" x="${c.x}" y="${c.y}" width="${c.w}" height="${c.h}"/>`
+      over += `<rect class="mk-pawned" x="${c.x}" y="${c.y}" width="${c.w}" height="${c.h}"/>`
     }
-    out += ownerMarkup(i, o)
+    over += m.over
+  }
+  return {under, over}
+}
+
+/** The board's fixed parts: the city, its plots and prices (each space a `.mk-space[data-i]`),
+ * with any owned plots painted under their buildings. */
+export function boardMarkup(under = {}) {
+  let out = base()
+  for (const i in under) {
+    // Right after the space's hit area, so the paint lies under everything else on the plot.
+    const at = out.indexOf(`<g class="mk-space" data-i="${i}"`)
+    const end = out.indexOf("/>", out.indexOf("ct-hit", at)) + 2
+    out = out.slice(0, end) + `<g class="ow-under">${under[i]}</g>` + out.slice(end)
   }
   return out
 }
 
-/** Where a token stands on space i: on the road in front of it (two on one space stand apart). */
-export const tokenAt = (i, side, both) => tokenPos(i, side, both)
-/** Pawn size on the board. */
-export const PAWN = 0.58
-
-// The players are white (side "r", who moves first) and black (side "y"): standing pawns on the board,
-// drawn with a halo in the opposite colour so they show on any picture. Feet at (0, 0).
-export const pawnMarkup = (side, scale = 1) => {
-  const body = `<path d="M-19 -3Q-19 -11 0 -12Q19 -11 19 -3Q19 4 0 4Q-19 4-19 -3Z"/><path d="M-14 -8C-12 -22 -5 -30 -6.5 -38H6.5C5 -30 12 -22 14 -8Z"/><ellipse cx="0" cy="-38.5" rx="11.5" ry="3.8"/><circle cx="0" cy="-51" r="12.5"/>`
-  return `<g class="mk-pawn ${side === "r" ? "w" : "b"}" transform="scale(${scale})"><ellipse class="shadow" cx="2" cy="2" rx="24" ry="7"/>` +
-    `<g class="halo">${body}</g><g class="fill">${body}</g><path class="shine" d="M-6 -57a8 8 0 0 1 6 -3.5"/></g>`
+/** Repaint the owned plots of a board already on screen. */
+export function placeUnder(svg, under) {
+  for (const g of svg.querySelectorAll(".mk-space")) {
+    const i = g.dataset.i
+    let u = g.querySelector(":scope > .ow-under")
+    const want = under[i] || ""
+    if (!want) { u?.remove(); continue }
+    if (u && u.dataset.m === want) continue
+    if (!u) {
+      u = document.createElementNS("http://www.w3.org/2000/svg", "g")
+      u.setAttribute("class", "ow-under")
+      g.insertBefore(u, g.querySelector(":scope > .ct-hit").nextSibling)
+    }
+    u.innerHTML = want
+    u.dataset.m = want
+  }
 }
+
+/** Where a player stands on space i: on the road in front of it (two on one space stand apart). */
+export function tokenAt(i, side, both) {
+  if (!both) return tokenPos(i, side, false)
+  // The characters are wider than the old pawns, so two on one space stand further apart.
+  const one = tokenPos(i, side, false), two = tokenPos(i, side, true)
+  return {x: one.x + (two.x - one.x) * 1.5, y: one.y + (two.y - one.y) * 1.5}
+}
+/** Character size on the board. */
+export const PAWN = 0.62
+
+/** A player's character, feet at (0, 0): the girl ("r", who moves first) or the boy. */
+export const pawnMarkup = (side, scale = 1) => characterMarkup(side, scale)

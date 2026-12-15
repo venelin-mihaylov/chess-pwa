@@ -494,6 +494,9 @@ export function developmentMarkup(level) {
 }
 
 // side "r" = the white player, anything else = black (as in the game)
+/** Where space i's parts sit: landmark, lot, price plate, owner mark, kerb band, pawn spot. */
+export const plotOf = i => slot(i)
+
 export function ownerMarkup(i, side) {
   const o = slot(i); if (!o.flag) return ""
   const [x, y] = o.flag

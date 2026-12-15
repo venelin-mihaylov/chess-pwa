@@ -33,8 +33,9 @@ jam; the City Park collects the fines for whoever lands there. After 20 rounds t
 broke first. The rules are pure (`js/games/market/rules.js`; the game's id is still `market`): a game is a seed plus the
 list of actions, replayed, so dice and cards come out the same after an undo, a reload or on the other phone. The board
 (`js/games/market/city.js`, styled by `css/city.css`) is one seaside city drawn in code: every place is its own building
-on a plot round a ring road, which is the track the white and black pawns walk. A river city with six districts fills
-the middle. Building on a street puts houses and then a hotel on its lots, and the matching district in the middle grows
+on a plot round a ring road, which is the track the players walk: a girl in magenta and a boy in cyan
+(`js/games/market/players.js`). A place you own has its plot painted in your colour, under the building. A river city
+with six districts fills the middle. Building on a street puts houses and then a hotel on its lots, and the matching district in the middle grows
 taller. The light theme shows the city by day; dark, OLED and the Midnight board show it at night, with lit windows.
 Its Dice setting (in the menu) can roll for each player by itself. It has no clocks.
 
