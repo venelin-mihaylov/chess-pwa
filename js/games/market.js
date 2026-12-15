@@ -20,8 +20,11 @@ function stateOf(saved) {
   // Version 2 is the 32-space board (games from the first, smaller board can't be replayed on it);
   // version 3 ends the turn once a turned-down place is settled. Each game replays by its own version.
   if (!saved || ![2, 3].includes(saved.v) || !isSeed(saved.seed) || !Array.isArray(saved.actions) || saved.actions.length > 5000) throw new Error("bad market game")
-  return R.replay(saved.seed, saved.actions, versionOf(saved))
+  return R.replay(saved.seed, saved.actions, versionOf(saved), roundsOf(saved))
 }
+// Rounds in the game: 0 for no limit. Games saved before the setting have 20.
+const roundsOf = saved => (Number.isInteger(saved.rounds) && saved.rounds >= 0 && saved.rounds <= 999 ? saved.rounds : R.ROUNDS)
+const roundsPref = () => { const n = Number(gamePrefs("market").rounds ?? R.ROUNDS); return Number.isInteger(n) && n >= 0 ? n : R.ROUNDS }
 // A game with no moves yet plays by the newest rules.
 const versionOf = saved => (saved.actions.length ? saved.v : R.VERSION)
 const newSeed = () => (Math.random() * 2 ** 32) >>> 0
@@ -111,8 +114,9 @@ function rollDice(box, dice, n, play) {
 function create(el, api) {
   let seed = newSeed()
   let version = R.VERSION
+  let rounds = roundsPref()
   let actions = []
-  let s = R.newState(seed)
+  let s = R.newState(seed, R.VERSION, rounds)
 
   // What the screen is doing: picking a space to look at, or putting together a trade.
   let picked = null
@@ -124,6 +128,8 @@ function create(el, api) {
 
   el.textContent = ""
   el.classList.add("mk-host", "city")
+  const life = () => { el.dataset.life = gamePrefs("market").life || "lively" }
+  life()
   const svg = svgEl("svg", {viewBox: `0 0 ${SIZE} ${SIZE}`, class: "grid-board mk-board", role: "img", "aria-label": "City board"}, el)
   svg.innerHTML = boardMarkup()
   const own = svgEl("g", {class: "mk-owners"}, svg)
@@ -485,7 +491,7 @@ function create(el, api) {
       const folded = gamePrefs("market").fold === "1"
       const fold = `<button type="button" class="mk-fold" data-do="fold" aria-expanded="${!folded}" aria-label="${folded ? "Show the whole panel" : "Fold the panel"}">` +
         `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${folded ? "M6 9l6 6 6-6" : "M6 15l6-6 6 6"}"/></svg></button>`
-      const head = `<div class="mk-head"><span>Round ${R.round(s)} of ${R.ROUNDS}</span><span>City Park ${s.pot}</span>${fold}</div>`
+      const head = `<div class="mk-head"><span>Round ${R.round(s)}${s.rounds ? ` of ${s.rounds}` : ""}</span><span>City Park ${s.pot}</span>${fold}</div>`
       if (!busy) shown = s.pos[who]
       const told = lines.length && !busy ? `<div class="mk-story">${lines.map(l => `<p>${l}</p>`).join("")}</div>` : ""
       if (folded) {
@@ -518,6 +524,7 @@ function create(el, api) {
     const st = stateOf(saved)
     seed = saved.seed
     version = versionOf(saved)
+    rounds = roundsOf(saved)
     actions = saved.actions.map(a => JSON.parse(JSON.stringify(a)))
     s = st
   }
@@ -530,8 +537,9 @@ function create(el, api) {
       moving = false
       seed = newSeed()
       version = R.VERSION
+      rounds = roundsPref()
       actions = []
-      s = R.newState(seed)
+      s = R.newState(seed, version, rounds)
       picked = null
       trade = null
     },
@@ -545,7 +553,7 @@ function create(el, api) {
       picked = null
       trade = null
     },
-    save: () => ({v: version, seed, actions: actions.map(a => JSON.parse(JSON.stringify(a)))}),
+    save: () => ({v: version, seed, rounds, actions: actions.map(a => JSON.parse(JSON.stringify(a)))}),
     turn: () => R.actor(s),
     plies: () => actions.length,
     undo() {
@@ -553,7 +561,7 @@ function create(el, api) {
       clearTimeout(rollTimer)
       held = true
       actions.pop()
-      s = R.replay(seed, actions, version)
+      s = R.replay(seed, actions, version, rounds)
       s.events = []
       picked = null
       trade = null
@@ -583,6 +591,12 @@ function create(el, api) {
       refreshSoon()
     },
     prefsChanged: () => {
+      life()
+      // A game with no moves yet takes the new number of rounds; one under way keeps its own.
+      if (!actions.length && roundsPref() !== rounds) {
+        rounds = roundsPref()
+        s = R.newState(seed, version, rounds)
+      }
       refreshSoon()
       autoRoll()
     },
@@ -594,9 +608,10 @@ function resultText(result, saved) {
   const w = R.worth(s, "r")
   const y = R.worth(s, "y")
   if (result.reason !== "rounds") return null
-  if (!result.winner) return `Both players are worth ${w} coins after ${R.ROUNDS} rounds`
+  const n = s.rounds || R.round(s)
+  if (!result.winner) return `Both players are worth ${w} coins after ${n} rounds`
   const [a, b] = result.winner === "r" ? [w, y] : [y, w]
-  return `Worth ${a} coins to ${b} after ${R.ROUNDS} rounds`
+  return `Worth ${a} coins to ${b} after ${n} rounds`
 }
 
 export default {
@@ -608,10 +623,12 @@ export default {
   aspect: 1,
   features: {clock: false},
   options: [{id: "dice", title: "Dice", help: "Roll by itself rolls for each player a moment after their turn starts.",
-    default: "tap", choices: [["tap", "Tap to roll"], ["auto", "Roll by itself"]]}],
+    default: "tap", choices: [["tap", "Tap to roll"], ["auto", "Roll by itself"]]},
+    {id: "rounds", title: "Rounds", help: "How long the city stays open before the richer player wins. With no limit, the game goes on until a player runs out of coins. A game under way keeps its own.",
+      default: "20", choices: [["10", "10 rounds"], ["20", "20 rounds"], ["30", "30 rounds"], ["50", "50 rounds"], ["0", "No limit"]]}],
   soundHelp: "Dice, footsteps round the city and coins changing hands.",
   reasons: {
-    rounds: "The city closes after 20 rounds",
+    rounds: "The city closed after the last round",
     broke: "Out of coins",
   },
   create,

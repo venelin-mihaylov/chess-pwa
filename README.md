@@ -29,8 +29,8 @@ hubs (train and bus station, ferry port, airport) whose rent grows with how many
 whose rent follows the dice. A place you turn down is offered to your rival at the same price, and once the place is settled the turn passes on. Landing on a rival's place
 costs rent; owning a whole street doubles it and lets you build two houses and then a hotel. Pawn places or sell houses to pay
 debts, haggle with coins and places, and mind the Breaking News cards, the parking fine, the wrong turn and the traffic
-jam; the City Park collects the fines for whoever lands there. After 20 rounds the player worth more wins, unless one goes
-broke first. The rules are pure (`js/games/market/rules.js`; the game's id is still `market`): a game is a seed plus the
+jam; the City Park collects the fines for whoever lands there. After the last round (20 by default; the Rounds setting
+offers 10, 30, 50 or no limit, and each game keeps its own) the player worth more wins, unless one goes broke first. The rules are pure (`js/games/market/rules.js`; the game's id is still `market`): a game is a seed plus the
 list of actions, replayed, so dice and cards come out the same after an undo, a reload or on the other phone. The board
 (`js/games/market/city.js`, styled by `css/city.css`) is one seaside city drawn in code: every place is its own building
 on a plot round a ring road, which is the track the players walk: a girl in magenta and a boy in cyan

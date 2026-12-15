@@ -4,13 +4,15 @@
 //
 // Two players go round the city buying places. Land on a rival's place and you pay them;
 // own a whole street and you can build it up. Turn down a place and your rival may buy it
-// instead. After 20 rounds the richer player wins, unless one goes broke first.
+// instead. After the last round (20 unless the game says otherwise; 0 means no limit) the richer
+// player wins, unless one goes broke first.
 // Rules version 3: once a turned-down place is settled (the rival bought it or passed too, or
 // couldn't afford it), the turn ends by itself. Version 2 games, saved before, replay as they were.
 // (Internal kinds keep their first names: cross = Start, stocks = Traffic Jam, fair = City Park,
 // sheriff = Wrong Turn, crier = Breaking News, toll = Parking Fine, gate = transport, mill = energy.)
 
 export const SIDES = ["r", "y"]
+/** Rounds in a game unless it says otherwise; a game with rounds 0 has no limit. */
 export const ROUNDS = 20
 export const START_CASH = 170
 export const PASS_BONUS = 25
@@ -121,9 +123,9 @@ function shuffled(seed, n) {
 
 /* ---------- State ---------- */
 
-export function newState(seed, v = VERSION) {
+export function newState(seed, v = VERSION, rounds = ROUNDS) {
   return {
-    v, seed, turns: 0, turn: "r", phase: "roll",
+    v, seed, rounds, turns: 0, turn: "r", phase: "roll",
     pos: {r: 0, y: 0}, cash: {r: START_CASH, y: START_CASH}, stocks: {r: false, y: false},
     owner: SPACES.map(() => null), level: SPACES.map(() => 0), pawned: SPACES.map(() => false),
     pot: 0, dice: null, deck: shuffled(seed, 0), deckPos: 0, shuffles: 0,
@@ -132,7 +134,7 @@ export function newState(seed, v = VERSION) {
   }
 }
 
-export const round = s => Math.min(ROUNDS, Math.floor(s.turns / 2) + 1)
+export const round = s => (s.rounds ? Math.min(s.rounds, Math.floor(s.turns / 2) + 1) : Math.floor(s.turns / 2) + 1)
 /** Who has to act now: the player whose turn it is, or the one answering an offer. */
 export const actor = s => (s.pending && s.pending.to ? s.pending.to : s.turn)
 export const owns = (s, side, g) => groupOf(g).every(i => s.owner[i] === side)
@@ -440,7 +442,7 @@ function nextTurn(s) {
     next = other(next)
   }
   s.turn = next
-  if (s.turns >= ROUNDS * 2) {
+  if (s.rounds && s.turns >= s.rounds * 2) {
     const a = worth(s, "r")
     const b = worth(s, "y")
     s.over = {winner: a === b ? null : a > b ? "r" : "y", reason: "rounds"}
@@ -448,8 +450,8 @@ function nextTurn(s) {
 }
 
 /** Rebuild a game from its seed and actions. Throws if any action isn't allowed. */
-export function replay(seed, actions, v = VERSION) {
-  const s = newState(seed, v)
+export function replay(seed, actions, v = VERSION, rounds = ROUNDS) {
+  const s = newState(seed, v, rounds)
   for (const a of actions) apply(s, a)
   return s
 }

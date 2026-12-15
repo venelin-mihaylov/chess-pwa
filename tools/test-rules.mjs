@@ -353,4 +353,22 @@ test("market: the stocks cost a turn, debts must be paid, and the game ends afte
   assert.equal(s.over.winner, Mk.worth(s, "r") > Mk.worth(s, "y") ? "r" : "y")
 })
 
+test("market: a game sets its own number of rounds, and 0 means no limit", () => {
+  const endAt = (rounds, turns) => {
+    const s = Mk.newState(5, Mk.VERSION, rounds)
+    s.turns = turns - 1
+    s.phase = "act"
+    Mk.apply(s, {t: "end"})
+    return s
+  }
+  assert.equal(Mk.newState(5).rounds, 20)
+  assert.equal(endAt(10, 20).over?.reason, "rounds")
+  assert.equal(endAt(10, 19).over, null)
+  assert.equal(Mk.round(endAt(10, 19)), 10)
+  const free = endAt(0, 2000)
+  assert.equal(free.over, null)
+  assert.equal(Mk.round(free), 1001)
+  assert.equal(Mk.replay(5, [], Mk.VERSION, 0).rounds, 0)
+})
+
 console.log(`${n} tests passed`)
