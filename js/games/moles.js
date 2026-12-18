@@ -371,7 +371,8 @@ function run() {
     const cs = getComputedStyle(arena)
     return {
       w: arena.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight),
-      h: arena.clientHeight - parseFloat(cs.paddingTop) - parseFloat(cs.paddingBottom) - controls.offsetHeight,
+      // The round buttons float over the map, so it gets the whole screen.
+      h: arena.clientHeight - parseFloat(cs.paddingTop) - parseFloat(cs.paddingBottom),
     }
   }
 
@@ -1656,7 +1657,10 @@ function run() {
     sw.disabled = !canSwitch()
     const hint = $("#mo-hint")
     const pickHint = canSwitch() ? " Tap another of your moles to play it." : ""
+    const said = hint.textContent
     hint.textContent = g.phase === "over" ? "" : watching ? `${nameOf(g.turn)} is playing on the other phone` : g.phase === "aim" ? (g.shotsLeft ? "One more shot: aim, then Fire." : (HINTS[w.aim] || "") + pickHint) : g.phase === "retreat" ? (shots.some(s => s.kind === "hedgehog") ? "Run! Tap the map to set off the hedgehog." : "Run for cover!") : ""
+    // A new hint shows again, then fades.
+    if (hint.textContent !== said) { hint.style.animation = "none"; void hint.offsetWidth; hint.style.animation = "" }
     controlsLive = liveKey()
     if (!menu.hidden && g.phase !== "aim") closeMenu()
   }
@@ -1674,14 +1678,22 @@ function run() {
       return
     }
     if (!g || paused || card.shown || !driving()) return
-    if (e.key === "ArrowLeft") { walking = -1; moved() }
-    if (e.key === "ArrowRight") { walking = 1; moved() }
-    if (e.key === "Enter" || e.key === " ") { e.preventDefault(); jump() }
-    if (e.key === "f" || e.key === "F") fireNow()
-    if (e.key === "Tab" && gp.pick === "choose") { e.preventDefault(); nextMole() }
+    // Keys on a computer: arrows or A/D walk, Space (or up, W) jumps, Enter (or F) fires, Q picks a
+    // weapon, Tab plays another mole.
+    const k = e.key.length === 1 ? e.key.toLowerCase() : e.key
+    if (e.repeat && k !== "ArrowLeft" && k !== "ArrowRight" && k !== "a" && k !== "d") { e.preventDefault(); return }
+    // A round button clicked with the mouse keeps focus; Space or Enter mustn't press it as well.
+    if (controls.contains(document.activeElement)) document.activeElement.blur()
+    if (k === "ArrowLeft" || k === "a") { walking = -1; moved() }
+    else if (k === "ArrowRight" || k === "d") { walking = 1; moved() }
+    else if (k === " " || k === "ArrowUp" || k === "w") { e.preventDefault(); jump() }
+    else if (k === "Enter" || k === "f") { e.preventDefault(); fireNow() }
+    else if (k === "q" && !$("#mo-weapon").disabled) $("#mo-weapon").click()
+    else if (k === "Tab" && gp.pick === "choose") { e.preventDefault(); nextMole() }
   })
   document.addEventListener("keyup", e => {
-    if ((e.key === "ArrowLeft" && walking === -1) || (e.key === "ArrowRight" && walking === 1)) walking = 0
+    const k = e.key.length === 1 ? e.key.toLowerCase() : e.key
+    if (((k === "ArrowLeft" || k === "a") && walking === -1) || ((k === "ArrowRight" || k === "d") && walking === 1)) walking = 0
   })
 
   /* ---------- Card, maps, theme ---------- */

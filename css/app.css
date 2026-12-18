@@ -863,73 +863,122 @@ svg.moles .mo-snout { fill: var(--mo-snout); stroke: var(--mo-line); stroke-widt
 svg.moles .mo-nose { fill: var(--mo-nose); stroke: var(--mo-line); stroke-width: 2; }
 svg.moles .mo-eye { fill: var(--mo-eye); }
 
-.arena[data-game="moles"] { display: flex; flex-direction: column; }
-.arena[data-game="moles"] #rink { flex: 1 1 auto; }
+/* Moles: round touch buttons over the map, game style. Walking under the left thumb; Fire, the
+   weapon and the mole switch in an arc under the right one. The bar itself takes no taps, so you can
+   still aim by dragging between the buttons. */
 .arena-controls {
+  position: absolute;
+  left: calc(var(--sal) + 14px);
+  right: calc(var(--sar) + 14px);
+  bottom: calc(var(--sab) + 12px);
   display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 6px 60px 6px 8px;
-  border-top: 1px solid var(--line);
-  background: var(--surface);
+  justify-content: space-between;
+  align-items: flex-end;
+  pointer-events: none;
+  z-index: 2;
 }
 .arena-controls[hidden] { display: none; }
 .arena-controls button {
-  min-width: 52px;
-  height: 46px;
-  padding: 0 12px;
-  border-radius: 12px;
-  border: 1.5px solid var(--line);
-  background: var(--surface-2);
-  color: var(--ink);
-  font-weight: 650;
-  font-size: 15px;
+  --size: 60px;
+  position: relative;
+  width: var(--size);
+  height: var(--size);
+  padding: 0;
+  border-radius: 50%;
+  border: 2px solid rgba(255, 255, 255, 0.6);
+  background: rgba(14, 18, 16, 0.42);
+  -webkit-backdrop-filter: blur(6px);
+  backdrop-filter: blur(6px);
+  box-shadow: 0 3px 10px rgba(0, 0, 0, 0.28);
+  color: #fff;
+  font-weight: 700;
   cursor: pointer;
+  pointer-events: auto;
   touch-action: none;
   -webkit-user-select: none;
   user-select: none;
+  -webkit-tap-highlight-color: transparent;
   display: grid;
   place-items: center;
+  transition: transform 80ms ease-out, opacity 150ms;
 }
-.arena-controls button:disabled { opacity: 0.35; }
-.arena-controls button:active:not(:disabled) { background: var(--bg); }
-/* Moles: walking on the left thumb, weapon and Fire on the right. */
-.mo-pad { display: flex; gap: 8px; align-items: center; flex: none; }
-.arena[data-game="moles"] .mo-hint { flex: 1; text-align: center; }
-.arena-controls .mo-fire { min-width: 96px; font-family: var(--display); font-size: 17px; font-weight: 700; letter-spacing: 0.02em; color: #fff; border-color: transparent; }
-.arena-controls[data-team="a"] .mo-fire { background: var(--c4-r); }
-.arena-controls[data-team="b"] .mo-fire { background: var(--c4-y); color: #1d1f1e; }
-.arena-controls .mo-fire:active:not(:disabled) { filter: brightness(0.88); }
-.arena-controls .mo-fire:disabled { opacity: 0.3; }
 .arena-controls button[hidden] { display: none; }
-.arena-controls > button > svg, .mo-pad > button > svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
-.arena-controls[data-team="a"] { box-shadow: inset 0 3px 0 var(--c4-r); }
-.arena-controls[data-team="b"] { box-shadow: inset 0 3px 0 var(--c4-y); }
-.arena-controls .mo-weapon { display: flex; gap: 8px; align-items: center; padding: 0 12px 0 8px; }
-.arena-controls .mo-weapon svg { width: 30px; height: 30px; stroke: none; fill: none; }
-.mo-weapon .mo-count { font-size: 12px; min-width: 18px; padding: 1px 5px; border-radius: 9px; background: var(--brass); color: var(--brass-ink); }
-.mo-hint { color: var(--muted); font-size: 13px; margin-left: 4px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
-@media (max-width: 560px) {
-  .mo-hint { display: none; }
-  .arena[data-game="moles"] .arena-controls { justify-content: space-between; gap: 6px; }
-  .mo-pad { gap: 6px; }
-  .arena-controls .mo-fire { min-width: 72px; }
-  .arena-controls .mo-weapon .mo-wname { display: none; }
+.arena-controls button:disabled { opacity: 0.3; cursor: default; }
+.arena-controls button:active:not(:disabled) { transform: scale(0.92); background: rgba(14, 18, 16, 0.62); }
+.arena-controls button:focus-visible { outline: 3px solid #fff; outline-offset: 2px; }
+.arena-controls button > svg { width: 26px; height: 26px; fill: none; stroke: currentColor; stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round; filter: drop-shadow(0 1px 1px rgba(0, 0, 0, 0.5)); }
+/* Left thumb: jump above, walk left and right below. */
+.mo-pad { position: relative; flex: none; }
+.mo-move { display: grid; grid-template-columns: auto auto; gap: 12px 14px; justify-items: center; }
+.mo-move #mo-jump { grid-column: 1 / 3; --size: 54px; }
+.mo-move #mo-left, .mo-move #mo-right { --size: 64px; }
+/* Right thumb: a big Fire in the corner, the weapon to its left, the switch above. */
+.mo-act { width: 172px; height: 160px; }
+.mo-act button { position: absolute; }
+.arena-controls .mo-fire { --size: 88px; right: 0; bottom: 0; font-family: var(--display); font-size: 19px; letter-spacing: 0.02em; border-color: rgba(255, 255, 255, 0.85); text-shadow: 0 1px 2px rgba(0, 0, 0, 0.35); }
+.arena-controls[data-team="a"] .mo-fire { background: var(--c4-r); }
+.arena-controls[data-team="b"] .mo-fire { background: var(--c4-y); color: #1d1f1e; text-shadow: none; }
+.arena-controls .mo-fire:active:not(:disabled) { background: var(--c4-r); filter: brightness(0.85); }
+.arena-controls[data-team="b"] .mo-fire:active:not(:disabled) { background: var(--c4-y); }
+.arena-controls .mo-weapon { --size: 62px; right: 102px; bottom: 6px; }
+.arena-controls .mo-weapon svg { width: 34px; height: 34px; stroke: none; fill: none; filter: none; }
+.arena-controls .mo-weapon .mo-wname {
+  position: absolute; bottom: calc(100% + 5px); left: 50%; transform: translateX(-50%);
+  font-size: 12px; font-weight: 700; white-space: nowrap; color: #fff;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.8), 0 0 6px rgba(0, 0, 0, 0.5);
 }
-.arena[data-game="moles"] .ar-pause { top: auto; bottom: calc(var(--sab) + 9px); right: calc(var(--sar) + 10px); left: auto; transform: none; }
+.mo-weapon .mo-count {
+  position: absolute; top: -4px; right: -6px;
+  font-size: 11px; min-width: 20px; padding: 1px 5px; border-radius: 9px;
+  background: var(--brass); color: var(--brass-ink); box-shadow: 0 1px 3px rgba(0, 0, 0, 0.35);
+}
+.arena-controls #mo-switch { --size: 54px; right: 17px; bottom: 102px; }
+/* Keys, shown on a computer with a mouse. */
+.arena-controls button[data-key]::after {
+  content: attr(data-key);
+  position: absolute; bottom: -7px; left: 50%; transform: translateX(-50%);
+  font: 700 10px/1 var(--body, system-ui); letter-spacing: 0.02em;
+  padding: 2px 5px; border-radius: 5px;
+  background: rgba(255, 255, 255, 0.92); color: #1d1f1e;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.3);
+  display: none;
+}
+@media (hover: hover) and (pointer: fine) { .arena-controls button[data-key]::after { display: block; } }
+/* The hint: a small pill under the top panel that fades once read. */
+.mo-hint {
+  position: absolute; left: 50%; top: calc(var(--sat) + 74px); transform: translateX(-50%);
+  width: max-content; max-width: min(460px, 64vw); padding: 6px 12px; border-radius: 14px;
+  background: rgba(14, 18, 16, 0.5); color: #fff; font-size: 13px; text-align: center;
+  -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px);
+  pointer-events: none; z-index: 2;
+  animation: mo-hint-fade 6s ease-in forwards;
+}
+.mo-hint:empty { display: none; }
+@keyframes mo-hint-fade { 0%, 75% { opacity: 1; } 100% { opacity: 0; } }
+.arena[data-game="moles"]:not(.landscape) .mo-hint { top: auto; bottom: calc(var(--sab) + 186px); max-width: 88vw; }
+/* Pause and all-games: small circles beside the round timer at the top, clear of the map. */
+.arena[data-game="moles"] .ar-pause, .arena[data-game="moles"].landscape .ar-pause {
+  top: calc(var(--sat) + 13px); bottom: auto; right: auto; left: calc(50% + 34px); transform: none;
+  border: 2px solid rgba(255, 255, 255, 0.6); background: rgba(14, 18, 16, 0.42); color: #fff;
+  -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px);
+}
 .ar-games[hidden] { display: none; }
-.arena[data-game="moles"] .ar-games { right: calc(var(--sar) + 58px); }
-.arena[data-game="moles"] .arena-controls { padding-right: calc(var(--sar) + 110px); }
-/* Narrow (a phone held upright): the round buttons float above the bar, which needs every pixel. */
-@media (max-width: 560px) {
-  .arena[data-game="moles"] .arena-controls { padding-right: calc(var(--sar) + 8px); }
-  .arena[data-game="moles"] .ar-pause { bottom: calc(var(--sab) + 70px); }
-  .arena[data-game="moles"] .arena-controls button { min-width: 48px; padding: 0 10px; }
-  .arena-controls .mo-fire { min-width: 72px; }
+.arena[data-game="moles"] .ar-games, .arena[data-game="moles"].landscape .ar-games { left: calc(50% - 74px); }
+/* Upright, there's no room by the timer: under the right-hand panel instead. */
+.arena[data-game="moles"]:not(.landscape) .ar-pause { left: auto; right: calc(var(--sar) + 12px); top: calc(var(--sat) + 58px); }
+.arena[data-game="moles"]:not(.landscape) .ar-games { right: calc(var(--sar) + 60px); }
+:root[data-theme="oled"] .arena[data-game="moles"] .ar-pause { background: rgba(0, 0, 0, 0.55); }
+/* A phone held upright: a bit smaller so both thumbs' sets fit side by side. */
+@media (max-width: 400px) {
+  .arena-controls { left: calc(var(--sal) + 10px); right: calc(var(--sar) + 10px); }
+  .mo-move { gap: 10px 10px; }
+  .mo-move #mo-left, .mo-move #mo-right { --size: 56px; }
+  .mo-move #mo-jump { --size: 50px; }
+  .mo-act { width: 150px; height: 148px; }
+  .arena-controls .mo-fire { --size: 78px; }
+  .arena-controls .mo-weapon { --size: 56px; right: 88px; }
+  .arena-controls #mo-switch { --size: 50px; right: 14px; bottom: 92px; }
 }
-:root[data-theme="oled"] .arena-controls, :root[data-theme="oled"] .arena-controls button { background: #000; }
-:root[data-theme="oled"] .arena-controls[data-team="a"] .mo-fire { background: var(--c4-r); }
-:root[data-theme="oled"] .arena-controls[data-team="b"] .mo-fire { background: var(--c4-y); }
 
 .mo-menu {
   position: absolute;
@@ -1075,7 +1124,6 @@ svg.moles .mo-eye { fill: var(--mo-eye); }
   -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='7' y='2.5' width='10' height='19' rx='2.5'/%3E%3Cpath d='M11 18.5h2'/%3E%3C/svg%3E") center / contain no-repeat;
   mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='7' y='2.5' width='10' height='19' rx='2.5'/%3E%3Cpath d='M11 18.5h2'/%3E%3C/svg%3E") center / contain no-repeat;
 }
-@media (max-width: 440px) { .arena[data-game="moles"] .mo-wname { display: none; } }
 
 /* ---------- Market Town ---------- */
 .tc-grid[hidden] { display: none; }

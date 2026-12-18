@@ -22,8 +22,9 @@ Moles lives in `js/games/moles.js` (the game loop, turns, weapons, physics and t
 `terrain.js` (maps and what each one does), `paint.js` (map art), `sprites.js` (characters and objects), `effects.js`
 (particles and weather), `hud.js` (labels, aim, top panel), `weapons.js`, `rules.js` (numbers, names, lines) and
 `check.js` (cleaning data from the other phone). All its art is drawn in code.
-Walk and jump on the left of the bar; pick a weapon and press Fire on the right. Dragging on the map only sets the aim,
-which stays until you change it, so a shot is never fired by accident. The pause card's "Each turn" setting lets you pick
+Round touch buttons float over the map: walk and jump under the left thumb; Fire, the weapon and the mole switch under
+the right. Dragging on the map only sets the aim, which stays until you change it, so a shot is never fired by accident.
+On a computer: arrows or A/D walk, Space jumps, Enter fires, Q opens the weapons, Tab plays another mole. The pause card's "Each turn" setting lets you pick
 which mole plays (tap it, or the two-arrow button) before it moves or fires. Anything a blast cuts loose (a tree shot
 through its trunk, a column, a stalactite) falls, topples over its foot and hurts whoever it lands on. `loosen` in
 `terrain.js` finds those pieces the same way on every phone and when a saved game reloads its craters.
