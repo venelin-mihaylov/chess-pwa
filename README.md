@@ -22,6 +22,11 @@ Moles lives in `js/games/moles.js` (the game loop, turns, weapons, physics and t
 `terrain.js` (maps and what each one does), `paint.js` (map art), `sprites.js` (characters and objects), `effects.js`
 (particles and weather), `hud.js` (labels, aim, top panel), `weapons.js`, `rules.js` (numbers, names, lines) and
 `check.js` (cleaning data from the other phone). All its art is drawn in code.
+Walk and jump on the left of the bar; pick a weapon and press Fire on the right. Dragging on the map only sets the aim,
+which stays until you change it, so a shot is never fired by accident. The pause card's "Each turn" setting lets you pick
+which mole plays (tap it, or the two-arrow button) before it moves or fires. Anything a blast cuts loose (a tree shot
+through its trunk, a column, a stalactite) falls, topples over its foot and hurts whoever it lands on. `loosen` in
+`terrain.js` finds those pieces the same way on every phone and when a saved game reloads its craters.
 
 Downtown: roll two dice, go round the 32 spaces of the city and buy the places you land on: six streets from Old Town
 (corner shop, bakery, café) and Shopping Street to Downtown, the City Centre, the Beachfront and Villa Hill, four transport
@@ -53,7 +58,8 @@ The codes carry only the connection details (ICE credentials, DTLS fingerprint, 
 phone that made it sends the whole game, and the other phone shows it as it is.
 
 Moles works on two phones too ("Two phones" on its pause card). The phone whose team is playing runs the turn and streams it
-about 20 times a second: positions, new craters, effects, sounds and its aim. The other phone draws that. When the turn
+about 20 times a second: positions, new craters, effects, sounds and its aim. The other phone draws that, and drops
+the pieces each new crater cuts loose itself. When the turn
 passes, the playing phone sends its turn-start snapshot and the other phone carries on from it.
 
 ## Run locally

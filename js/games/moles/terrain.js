@@ -739,9 +739,107 @@ export function generate(mapId, seed, w, craters = []) {
     ceiling: !!info.ceiling, lava: !!info.lava, grav: info.grav || 1, void: !!info.void, soft: !!info.soft, slippery: !!info.slippery, weather: info.weather || null,
   }
   GEN[info.id](T, rng(seed), noise(seed))
-  // Nothing is left floating as single specks of decoration.
-  for (const [x, y, r] of craters) carve(T, x, y, r)
+  // Each crater, then whatever it cut loose: the same steps as in play, so a reload matches.
+  for (const [x, y, r] of craters) {
+    carve(T, x, y, r)
+    loosen(T, x, y, r)
+  }
   return T
+}
+
+/* ---------- Pieces cut loose ---------- */
+
+// Ground holds itself up: a piece with more than LOOSE_BASE pixels of soil, rock, ice or basalt
+// stays where it is (that keeps floating islands up). A piece with less (a tree, a column, a
+// stalactite, a small chunk of overhang) falls once a blast cuts it free. Anything bigger than
+// LOOSE_MAX, or touching the bottom of the map, counts as held up. Leaves touching the ground
+// don't count: a tree stands on its trunk.
+const BASE = new Uint8Array(16)
+for (const m of [M.SOIL, M.ROCK, M.ICE, M.BASALT]) BASE[m] = 1
+export const LOOSE_BASE = 400
+export const LOOSE_MAX = 30000
+let seen = null
+let stamp = 0
+
+/**
+ * After a blast at (cx, cy) of radius r: find the pieces of solid ground near it that nothing
+ * holds up any more, take them out of the map (with the grass and flowers on them) and return
+ * them: [{cells: Int32Array of map indices, mats: Uint8Array, box: [x0, y0, x1, y1]}].
+ * Pure and deterministic, so replaying the craters of a saved game cuts the same pieces.
+ */
+export function loosen(T, cx, cy, r) {
+  const w = T.w
+  const n = w * H
+  if (!seen || seen.length !== n) { seen = new Int32Array(n); stamp = 0 }
+  if (++stamp > 2e9) { seen.fill(0); stamp = 1 }
+  const mark = stamp
+  const out = []
+  const queue = []
+  // Look round the rim of the hole, just outside it.
+  const ring = Math.max(8, Math.ceil(2 * Math.PI * (r + 3) / 2))
+  for (let k = 0; k < ring; k++) {
+    const a = (k / ring) * Math.PI * 2
+    for (const d of [r + 2, r + 5]) {
+      const x = Math.round(cx + Math.cos(a) * d)
+      const y = Math.round(cy + Math.sin(a) * d)
+      if (x < 0 || x >= w || y < 0 || y >= H) continue
+      const i0 = y * w + x
+      if (seen[i0] === mark || !solidMat(T.mat[i0])) continue
+      // Flood the piece this pixel belongs to, stopping as soon as it proves to be held up.
+      queue.length = 0
+      queue.push(i0)
+      seen[i0] = mark
+      let base = 0
+      let held = false
+      for (let q = 0; q < queue.length; q++) {
+        const i = queue[q]
+        if (BASE[T.mat[i]] && ++base > LOOSE_BASE) { held = true; break }
+        if (queue.length > LOOSE_MAX) { held = true; break }
+        const ix = i % w
+        if (i >= n - w) { held = true; break }
+        const leaf = T.mat[i] === M.LEAF
+        const ground = BASE[T.mat[i]]
+        // Leaves resting on the ground don't hold a tree up.
+        const join = j => {
+          const mj = T.mat[j]
+          if (seen[j] === mark || !solidMat(mj) || (leaf && BASE[mj]) || (ground && mj === M.LEAF)) return
+          seen[j] = mark
+          queue.push(j)
+        }
+        if (ix > 0) join(i - 1)
+        if (ix < w - 1) join(i + 1)
+        if (i >= w) join(i - w)
+        join(i + w)
+      }
+      if (held || queue.length < 12) continue
+      // The grass and flowers growing on it go with it.
+      const cells = queue.slice()
+      for (let q = 0; q < cells.length; q++) {
+        const i = cells[q]
+        const ix = i % w
+        for (const j of [ix > 0 ? i - 1 : -1, ix < w - 1 ? i + 1 : -1, i >= w ? i - w : -1, i < n - w ? i + w : -1]) {
+          if (j < 0 || seen[j] === mark || T.mat[j] < 10) continue
+          seen[j] = mark
+          cells.push(j)
+        }
+      }
+      let x0 = w, y0 = H, x1 = 0, y1 = 0
+      const mats = new Uint8Array(cells.length)
+      cells.forEach((i, k) => {
+        const x = i % w
+        const y = (i - x) / w
+        if (x < x0) x0 = x
+        if (x > x1) x1 = x
+        if (y < y0) y0 = y
+        if (y > y1) y1 = y
+        mats[k] = T.mat[i]
+        T.mat[i] = 0
+        T.burn[i] = 0
+      })
+      out.push({cells: Int32Array.from(cells), mats, box: [x0, y0, x1, y1]})
+    }
+  }
+  return out
 }
 
 /** Blow a round hole. Returns the changed box [x0, y0, x1, y1]. */

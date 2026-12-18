@@ -58,6 +58,16 @@ export const flameFx = (x, y) => many(6, () => part("fire", x + jit(16), y, 0.4,
 export const shardFx = (x, y) => many(12, () => part("debris", x + jit(24), y + jit(30), 1, {vx: jit(260), vy: -rnd(80, 280), size: rnd(2, 5), color: "#cdeeff"}))
 
 /** Dirt thrown up by a burrowing mole. */
+/** A falling piece breaking up where it lands: chips from points [{x, y, color}], moving with it (vx, vy). */
+export function crumbleFx(points, vx = 0, vy = 0) {
+  return [
+    ...points.map(p => part("debris", p.x + jit(6), p.y + jit(6), rnd(0.9, 1.6), {vx: vx * 0.3 + jit(220), vy: -rnd(60, 260) + Math.min(0, vy) * 0.2, size: rnd(2, 6), color: p.color})),
+    ...many(Math.min(10, Math.ceil(points.length / 6)), () => {
+      const p = pick(points)
+      return part("smoke", p.x + jit(20), p.y + jit(10), rnd(0.8, 1.4), {vx: jit(30), vy: -rnd(10, 40), size: rnd(10, 22)})
+    }),
+  ]
+}
 export const dirtFx = (x, y, color) => many(4, () => part("debris", x, y, 0.8, {vx: jit(200), vy: -rnd(100, 220), size: rnd(2, 5), color}))
 
 /** Snow blowing in across the whole map. */

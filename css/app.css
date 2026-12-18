@@ -893,19 +893,43 @@ svg.moles .mo-eye { fill: var(--mo-eye); }
 }
 .arena-controls button:disabled { opacity: 0.35; }
 .arena-controls button:active:not(:disabled) { background: var(--bg); }
-.arena-controls > button > svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
+/* Moles: walking on the left thumb, weapon and Fire on the right. */
+.mo-pad { display: flex; gap: 8px; align-items: center; flex: none; }
+.arena[data-game="moles"] .mo-hint { flex: 1; text-align: center; }
+.arena-controls .mo-fire { min-width: 96px; font-family: var(--display); font-size: 17px; font-weight: 700; letter-spacing: 0.02em; color: #fff; border-color: transparent; }
+.arena-controls[data-team="a"] .mo-fire { background: var(--c4-r); }
+.arena-controls[data-team="b"] .mo-fire { background: var(--c4-y); color: #1d1f1e; }
+.arena-controls .mo-fire:active:not(:disabled) { filter: brightness(0.88); }
+.arena-controls .mo-fire:disabled { opacity: 0.3; }
+.arena-controls button[hidden] { display: none; }
+.arena-controls > button > svg, .mo-pad > button > svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
 .arena-controls[data-team="a"] { box-shadow: inset 0 3px 0 var(--c4-r); }
 .arena-controls[data-team="b"] { box-shadow: inset 0 3px 0 var(--c4-y); }
 .arena-controls .mo-weapon { display: flex; gap: 8px; align-items: center; padding: 0 12px 0 8px; }
 .arena-controls .mo-weapon svg { width: 30px; height: 30px; stroke: none; fill: none; }
 .mo-weapon .mo-count { font-size: 12px; min-width: 18px; padding: 1px 5px; border-radius: 9px; background: var(--brass); color: var(--brass-ink); }
 .mo-hint { color: var(--muted); font-size: 13px; margin-left: 4px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
-@media (max-width: 560px) { .mo-hint { display: none; } }
+@media (max-width: 560px) {
+  .mo-hint { display: none; }
+  .arena[data-game="moles"] .arena-controls { justify-content: space-between; gap: 6px; }
+  .mo-pad { gap: 6px; }
+  .arena-controls .mo-fire { min-width: 72px; }
+  .arena-controls .mo-weapon .mo-wname { display: none; }
+}
 .arena[data-game="moles"] .ar-pause { top: auto; bottom: calc(var(--sab) + 9px); right: calc(var(--sar) + 10px); left: auto; transform: none; }
 .ar-games[hidden] { display: none; }
 .arena[data-game="moles"] .ar-games { right: calc(var(--sar) + 58px); }
 .arena[data-game="moles"] .arena-controls { padding-right: calc(var(--sar) + 110px); }
+/* Narrow (a phone held upright): the round buttons float above the bar, which needs every pixel. */
+@media (max-width: 560px) {
+  .arena[data-game="moles"] .arena-controls { padding-right: calc(var(--sar) + 8px); }
+  .arena[data-game="moles"] .ar-pause { bottom: calc(var(--sab) + 70px); }
+  .arena[data-game="moles"] .arena-controls button { min-width: 48px; padding: 0 10px; }
+  .arena-controls .mo-fire { min-width: 72px; }
+}
 :root[data-theme="oled"] .arena-controls, :root[data-theme="oled"] .arena-controls button { background: #000; }
+:root[data-theme="oled"] .arena-controls[data-team="a"] .mo-fire { background: var(--c4-r); }
+:root[data-theme="oled"] .arena-controls[data-team="b"] .mo-fire { background: var(--c4-y); }
 
 .mo-menu {
   position: absolute;
@@ -959,6 +983,7 @@ svg.moles .mo-eye { fill: var(--mo-eye); }
 .arena-extra { margin-top: 14px; }
 .arena-extra[hidden] { display: none; }
 .mo-maps-label { margin: 0 0 6px; font-size: 13px; color: var(--muted); }
+.mo-maps + .mo-maps-label { margin-top: 12px; }
 .mo-maps { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; }
 .mo-map {
   padding: 7px 11px;

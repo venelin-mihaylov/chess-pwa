@@ -20,9 +20,9 @@ export const weapon = id => WEAPONS.find(w => w.id === id) || WEAPONS[0]
 export const CRATE_WEAPONS = ["cluster", "hedgehog", "charge", "mine", "bat", "airstrike", "teleport", "burrow", "cluster", "charge"]
 
 export const HINTS = {
-  power: "Drag to aim, further for more power. Let go to fire.",
-  dir: "Drag to aim. Let go to fire.",
-  place: "Tap the side to drop it on.",
+  power: "Drag on the map to aim: further is stronger.",
+  dir: "Drag on the map to aim.",
+  place: "Face the side to drop it on.",
   target: "Tap where it should go.",
 }
 

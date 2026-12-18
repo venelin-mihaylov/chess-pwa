@@ -160,9 +160,45 @@ test("moles: a blast digs a round hole, and replaying craters rebuilds it", () =
   while (!K.isSolid(T, x, y)) y++
   const cy = y + 30
   K.carve(T, x, cy, 30)
+  K.loosen(T, x, cy, 30)
   assert.equal(K.isSolid(T, x, cy), false)
   assert.equal(K.isSolid(T, x + 29, cy), false)
   assert.deepEqual(K.generate("meadow", 5, 1400, [[x, cy, 30]]).mat, T.mat)
+})
+
+test("moles: a tree shot through its trunk comes loose, the ground stays, and a reload cuts the same", () => {
+  let felled = 0
+  for (const map of ["meadow", "frost", "isles"]) {
+    for (let seed = 1; seed <= 4; seed++) {
+      const T = K.generate(map, seed * 101, 1400)
+      const craters = []
+      // Cut every trunk a little above its foot.
+      for (let x = 100; x < T.w - 100; x += 2) {
+        let run = 0
+        for (let y = 100; y < 600; y++) {
+          if (T.mat[y * T.w + x] !== K.M.WOOD) { run = 0; continue }
+          if (++run < 30) continue
+          let foot = y
+          while (T.mat[(foot + 1) * T.w + x] === K.M.WOOD) foot++
+          const c = [x, foot - 30, 20]
+          K.carve(T, ...c)
+          const pieces = K.loosen(T, ...c)
+          craters.push(c)
+          for (const p of pieces) {
+            assert.ok(p.cells.length <= K.LOOSE_MAX)
+            const ground = [...p.mats].filter(m => [K.M.SOIL, K.M.ROCK, K.M.ICE, K.M.BASALT].includes(m)).length
+            assert.ok(ground <= K.LOOSE_BASE, "a piece of real ground never falls")
+            assert.ok(p.cells.every(i => T.mat[i] === 0), "a loose piece leaves the map")
+          }
+          if (pieces.some(p => p.mats.includes(K.M.WOOD))) felled++
+          x += 60
+          break
+        }
+      }
+      assert.deepEqual(K.generate(map, seed * 101, 1400, craters).mat, T.mat, `${map} ${seed}`)
+    }
+  }
+  assert.ok(felled >= 15, `trees felled: ${felled}`)
 })
 
 test("moles: every map fits four moles a side on dry land with room to stand", () => {
