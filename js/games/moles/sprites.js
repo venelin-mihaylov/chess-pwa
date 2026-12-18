@@ -14,7 +14,7 @@ export function moleLook(night) {
 }
 
 /**
- * m: {face, hp, talk, hurtT, blinkT, walkT, squash, aim (angle|null), weapon}
+ * m: {face, hp, talk, hurtT, walkT, squash, aim (angle|null), weapon}
  * team: {fill, edge}
  */
 export function drawMole(ctx, m, team, L, t) {

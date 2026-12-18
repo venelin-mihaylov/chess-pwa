@@ -825,36 +825,62 @@ export function drawAmbient(ctx, w, P, amb, wind, dt, t) {
   if (!kind || kind === "stars") return
   const want = kind === "snow" ? Math.round(w / 9) : Math.round(w / 40)
   while (amb.length < want) amb.push({x: Math.random() * w, y: Math.random() * H, p: Math.random() * 7, s: 0.5 + Math.random()})
-  for (const a of amb) {
-    if (kind === "snow") {
+  if (kind === "snow") {
+    // Up to 200 flakes: one path, one fill.
+    ctx.fillStyle = P.night ? "rgba(220,235,255,0.75)" : "rgba(255,255,255,0.95)"
+    ctx.beginPath()
+    for (const a of amb) {
       a.y += (26 + a.s * 22) * dt
       a.x += (wind * 60 + Math.sin(t + a.p) * 10) * dt
       if (a.y > H) { a.y = -4; a.x = Math.random() * w }
-      ctx.fillStyle = P.night ? "rgba(220,235,255,0.75)" : "rgba(255,255,255,0.95)"
-      ctx.beginPath()
-      ctx.arc(((a.x % w) + w) % w, a.y, 1.2 + a.s * 1.3, 0, Math.PI * 2)
-      ctx.fill()
-    } else if (kind === "embers") {
+      const x = ((a.x % w) + w) % w
+      const r = 1.2 + a.s * 1.3
+      ctx.moveTo(x + r, a.y)
+      ctx.arc(x, a.y, r, 0, Math.PI * 2)
+    }
+    ctx.fill()
+    return
+  }
+  if (kind === "embers") {
+    for (const a of amb) {
       a.y -= (20 + a.s * 30) * dt
       a.x += (wind * 30 + Math.sin(t * 2 + a.p) * 14) * dt
       if (a.y < 0) { a.y = H; a.x = Math.random() * w }
-      ctx.fillStyle = `rgba(255,${140 + a.s * 60},40,${0.5 + 0.4 * Math.sin(t * 6 + a.p)})`
+      ctx.fillStyle = `rgb(255,${Math.round(140 + a.s * 60)},40)`
+      ctx.globalAlpha = 0.5 + 0.4 * Math.sin(t * 6 + a.p)
       ctx.fillRect(a.x, a.y, 2.4, 2.4)
-    } else {
-      // Fireflies and spores drift and pulse.
-      a.x += Math.sin(t * 0.7 + a.p) * 14 * dt + wind * 8 * dt
-      a.y += Math.cos(t * 0.9 + a.p * 2) * 10 * dt
-      if (a.x < 0) a.x += w
-      if (a.x > w) a.x -= w
-      const glow = 0.5 + 0.5 * Math.sin(t * 2.5 + a.p * 3)
-      const col = kind === "fireflies" ? "220,255,110" : "125,255,216"
-      const g = ctx.createRadialGradient(a.x, a.y, 0, a.x, a.y, 9)
-      g.addColorStop(0, `rgba(${col},${0.85 * glow})`)
-      g.addColorStop(1, `rgba(${col},0)`)
-      ctx.fillStyle = g
-      ctx.fillRect(a.x - 9, a.y - 9, 18, 18)
     }
+    ctx.globalAlpha = 1
+    return
   }
+  // Fireflies and spores drift and pulse: one glow drawn once, stamped with varying strength.
+  const sprite = glowSprite(kind === "fireflies" ? "220,255,110" : "125,255,216")
+  for (const a of amb) {
+    a.x += Math.sin(t * 0.7 + a.p) * 14 * dt + wind * 8 * dt
+    a.y += Math.cos(t * 0.9 + a.p * 2) * 10 * dt
+    if (a.x < 0) a.x += w
+    if (a.x > w) a.x -= w
+    ctx.globalAlpha = 0.85 * (0.5 + 0.5 * Math.sin(t * 2.5 + a.p * 3))
+    ctx.drawImage(sprite, a.x - 9, a.y - 9, 18, 18)
+  }
+  ctx.globalAlpha = 1
+}
+
+const glows = new Map()
+/** A soft round glow in one colour, 18 world pixels across (drawn at 4x for sharp scaling). */
+function glowSprite(rgb) {
+  let c = glows.get(rgb)
+  if (c) return c
+  c = document.createElement("canvas")
+  c.width = c.height = 72
+  const x = c.getContext("2d")
+  const g = x.createRadialGradient(36, 36, 0, 36, 36, 36)
+  g.addColorStop(0, `rgba(${rgb},1)`)
+  g.addColorStop(1, `rgba(${rgb},0)`)
+  x.fillStyle = g
+  x.fillRect(0, 0, 72, 72)
+  glows.set(rgb, c)
+  return c
 }
 
 /** Colour of debris thrown out of the ground at a spot. */

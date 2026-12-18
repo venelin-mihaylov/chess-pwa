@@ -3,7 +3,7 @@
 export const WEAPONS = [
   {id: "rocket", name: "Rocket", aim: "power", ammo: Infinity, radius: 50, damage: 50, wind: true, retreat: 3},
   {id: "grenade", name: "Grenade", aim: "power", ammo: Infinity, radius: 46, damage: 45, fuse: true, bounce: 0.5, retreat: 3},
-  {id: "shotgun", name: "Shotgun", aim: "dir", ammo: Infinity, radius: 16, damage: 25, shots: 2, retreat: 3},
+  {id: "shotgun", name: "Shotgun", aim: "dir", ammo: Infinity, radius: 16, damage: 25, retreat: 3},
   {id: "cluster", name: "Cluster bomb", aim: "power", ammo: 2, radius: 36, damage: 30, fuse: true, bounce: 0.5, split: 5, retreat: 3},
   {id: "hedgehog", name: "Hedgehog", aim: "place", ammo: 1, radius: 70, damage: 70, retreat: 4},
   {id: "charge", name: "Charge", aim: "place", ammo: 1, radius: 84, damage: 75, retreat: 5},
@@ -11,7 +11,7 @@ export const WEAPONS = [
   {id: "bat", name: "Bat", aim: "dir", ammo: 1, damage: 30, retreat: 3},
   {id: "airstrike", name: "Air strike", aim: "target", ammo: 1, radius: 40, damage: 30, retreat: 3, sky: true},
   {id: "teleport", name: "Teleport", aim: "target", ammo: 2, retreat: 1},
-  {id: "burrow", name: "Burrow", aim: "dir", ammo: 2, free: true},
+  {id: "burrow", name: "Burrow", aim: "dir", ammo: 2},
   {id: "skip", name: "Skip turn", aim: "none", ammo: Infinity},
 ]
 export const weapon = id => WEAPONS.find(w => w.id === id) || WEAPONS[0]

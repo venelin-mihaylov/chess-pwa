@@ -62,7 +62,8 @@ function run() {
   arena.dataset.game = "moles"
   const canvas = $("#rink")
   canvas.setAttribute("aria-label", "Battlefield")
-  const ctx = canvas.getContext("2d")
+  // Opaque: every frame paints the whole canvas, so the page behind never needs blending in.
+  const ctx = canvas.getContext("2d", {alpha: false})
   const controls = $("#arena-controls")
   controls.hidden = false
   const menu = $("#mo-menu")
@@ -91,10 +92,10 @@ function run() {
   let clouds = []
   let shake = 0
   let aim = null         // the aim: {dx, dy} from the active mole's middle, or {spot, x, y} for a place on the map
-  let dragging = null    // the finger aiming on the map {sx, sy}
+  let dragging = false   // a finger is aiming on the map
   let walking = 0
   let jumpAt = -1
-  let jumpQueued = null
+  let jumpQueued = false   // a hop forward, taken on the next step on the ground
   let quietSince = 0
   let view = {s: 1, ox: 0, oy: 0, dpr: 1}
   let last = performance.now()
@@ -128,6 +129,7 @@ function run() {
   const night = () => appearanceMode() !== "light"
   const alive = t => g.moles.filter(m => m.team === t && !m.dead)
   const activeMole = () => g && g.moles.find(m => m.id === g.active && !m.dead)
+  const curWeapon = () => weapon(g.weapon[g.turn])
   const centre = m => ({x: m.x, y: m.y - BODY})
   const emit = (...parts) => fx.push(...parts.flat())
   const floatText = (x, y, text, color, big = false) => floats.push({x, y, text, color, t0: clock, big})
@@ -169,8 +171,12 @@ function run() {
   /** Dig a hole and remember it, so the map can be rebuilt from the saved game. */
   function addCrater(x, y, r, by = null) {
     const c = [Math.round(x), Math.round(y), Math.round(r)]
-    g.craters.push(c)
     repaint(carve(T, ...c))
+    keepCrater(c, by)
+  }
+  // Remember a hole already dug (so a reload digs it too), and drop whatever it cut loose.
+  function keepCrater(c, by) {
+    g.craters.push(c)
     cutLoose(c, by)
   }
 
@@ -246,14 +252,23 @@ function run() {
     }
   }
 
-  const turnPt = (p, [px, py]) => {
+  /** The outline points where they are now, as x, y pairs; worked out again only once the piece moves. */
+  function placed(p) {
+    if (p.at && p.at[0] === p.x && p.at[1] === p.y && p.at[2] === p.ang) return p.wp
     const c = Math.cos(p.ang)
     const s = Math.sin(p.ang)
-    return [p.x + px * c - py * s, p.y + px * s + py * c]
+    const wp = p.wp || (p.wp = new Float64Array(p.pts.length * 2))
+    p.pts.forEach(([px, py], i) => {
+      wp[2 * i] = p.x + px * c - py * s
+      wp[2 * i + 1] = p.y + px * s + py * c
+    })
+    p.at = [p.x, p.y, p.ang]
+    return wp
   }
   // How fast a point of the piece moves.
   function pieceSpeed(p, wx, wy) {
-    const [ox, oy] = p.pivot ? [p.pivot.x, p.pivot.y] : [p.x, p.y]
+    const ox = p.pivot ? p.pivot.x : p.x
+    const oy = p.pivot ? p.pivot.y : p.y
     const vx = (p.pivot ? 0 : p.vx) - p.w * (wy - oy)
     const vy = (p.pivot ? 0 : p.vy) + p.w * (wx - ox)
     return {vx, vy, sp: Math.hypot(vx, vy)}
@@ -266,8 +281,10 @@ function run() {
       if (m.dead || p.hit.has(m.id)) continue
       const c = centre(m)
       if (Math.hypot(c.x - p.x, c.y - p.y) > p.reach + 30) continue
-      for (const q of p.pts) {
-        const [wx, wy] = turnPt(p, q)
+      const wp = placed(p)
+      for (let i = 0; i < wp.length; i += 2) {
+        const wx = wp[i]
+        const wy = wp[i + 1]
         if (Math.hypot(wx - c.x, wy - c.y) > near) continue
         const v = pieceSpeed(p, wx, wy)
         if (v.sp < 120 && near <= 16) break
@@ -282,16 +299,16 @@ function run() {
     }
   }
 
+  // harm is false on the watching phone: the playing phone streams the hits, chips and sounds.
   function crumble(p, harm) {
+    if (!harm) return
+    shake = Math.max(shake, Math.min(12, Math.sqrt(p.mass) / 10))
     const v = pieceSpeed(p, p.x, p.y)
     pieceHits(p, harm, 24)
-    emit(FX.crumbleFx(p.pts.map(q => {
-      const [x, y] = turnPt(p, q)
-      return {x, y, color: p.cols[Math.floor(Math.random() * p.cols.length)]}
-    }), v.vx, v.vy))
+    const wp = placed(p)
+    emit(FX.crumbleFx(p.pts.map((q, i) => ({x: wp[2 * i], y: wp[2 * i + 1], color: pick(p.cols)})), v.vx, v.vy))
     play("crack")
     play("thud")
-    shake = Math.max(shake, Math.min(12, Math.sqrt(p.mass) / 10))
   }
 
   // Which of its outline points hit the ground: inside it and moving fast enough to matter (leaves
@@ -301,15 +318,17 @@ function run() {
     let cx = 0
     let cy = 0
     let deep = 0
-    for (const q of p.pts) {
-      const [wx, wy] = turnPt(p, q)
+    const wp = placed(p)
+    for (let i = 0; i < p.pts.length; i++) {
+      const wx = wp[2 * i]
+      const wy = wp[2 * i + 1]
       if (skip && Math.hypot(wx - sx, wy - sy) < skip) continue
       if (!isSolid(T, wx, wy)) continue
       if (slow && pieceSpeed(p, wx, wy).sp < slow) continue
       n++
       cx += wx
       cy += wy
-      if (q[1] > p.bottom - p.reach * 0.25) deep++
+      if (p.pts[i][1] > p.bottom - p.reach * 0.25) deep++
     }
     return n ? {x: cx / n, y: cy / n, n, foot: deep === n} : null
   }
@@ -318,7 +337,7 @@ function run() {
   function stepPiece(p, h, harm) {
     p.age += h
     if (p.y - p.reach * 0.3 > g.liquid || p.x < -200 || p.x > T.w + 200) {
-      if (p.y > g.liquid) splash(p.x)
+      if (p.y > g.liquid && harm) splash(p.x)
       return false
     }
     // Something wedged that won't come down crumbles where it is.
@@ -440,9 +459,9 @@ function run() {
       dealt: {hit: 0, friendly: false, self: false, kills: 0},
     })
     aim = null
-    dragging = null
+    dragging = false
     walking = 0
-    jumpQueued = null
+    jumpQueued = false
   }
 
   function serialize() {
@@ -468,6 +487,7 @@ function run() {
     const team = g.moles.filter(m => m.team === g.turn)
     // Frozen moles sit this turn out; if the whole team is frozen, the ice breaks.
     if (!team.some(m => !m.dead && !m.frozen)) for (const m of team) if (m.frozen) thaw(m)
+    g.active = null
     for (let k = 0; k < team.length; k++) {
       const m = team[(g.next[g.turn] + k) % team.length]
       if (!m.dead && !m.frozen) {
@@ -487,13 +507,19 @@ function run() {
     }
     resetTurn()
     if (!usable(g.weapon[g.turn])) g.weapon[g.turn] = "rocket"
+    const handing = linked && !first && g.turn !== myTeam
+    // Handing over: the other phone greets its own turn (see takeOver).
+    if (!handing) greet()
+    snapshot = serialize()
+    save()
+    if (handing) handOver()
+    updateControls()
+  }
+
+  function greet() {
     const m = activeMole()
     if (m) say(m, pick(LINES.start))
     play("turn")
-    snapshot = serialize()
-    save()
-    if (linked && !first && g.turn !== myTeam) handOver()
-    updateControls()
   }
 
   function usable(id) {
@@ -649,7 +675,10 @@ function run() {
   }
 
   function endCard() {
+    const ended = g
     setTimeout(() => {
+      // Not if a new game has started meanwhile.
+      if (g !== ended || g.phase !== "over") return
       playSound("end")
       showCard()
     }, 1400)
@@ -879,7 +908,7 @@ function run() {
   function fire(a, target) {
     const m = activeMole()
     if (!m) return
-    const w = weapon(g.weapon[g.turn])
+    const w = curWeapon()
     if (!usable(w.id)) return
     if (a) m.face = a.nx >= 0 ? 1 : -1
     const done = LAUNCH[w.id](m, centre(m), a, w, target)
@@ -948,6 +977,8 @@ function run() {
   function stepMole(m, h) {
     if (m.dead) return
     m.squash = Math.max(0, (m.squash || 0) - h * 4)
+    // A burrowing mole goes where it digs (stepDig), not down into its own fresh tunnel.
+    if (g.phase === "dig" && m.id === g.active) return
     if (m.air) fall(m, h)
     else stand(m, h)
     if (m.y - BODY > g.liquid) drown(m)
@@ -967,9 +998,9 @@ function run() {
       m.slip = 0
     }
     if (canMove && jumpQueued) {
-      const back = jumpQueued === "back"
-      jumpQueued = null
-      Object.assign(m, {vx: back ? -m.face * 75 : m.face * 175, vy: (back ? -480 : -330) * jumpK(), air: true, squash: 0.6})
+      // (A second tap in the air turns it into a backflip: see jump.)
+      jumpQueued = false
+      Object.assign(m, {vx: m.face * 175, vy: -330 * jumpK(), air: true, squash: 0.6})
       play("voice", {pitch: m.pitch, syl: 1, mood: "hup"})
       return
     }
@@ -1174,8 +1205,14 @@ function run() {
   }
 
   /** Step every item of a list, dropping the ones step says are finished. */
+  // Steps a copy, since a step may add items or remove others (a blast bursts crates). An item that
+  // something else already removed is left alone.
   function stepAll(items, step) {
-    for (const o of [...items]) if (step(o) === false) items.splice(items.indexOf(o), 1)
+    for (const o of [...items]) {
+      if (step(o) !== false) continue
+      const i = items.indexOf(o)
+      if (i >= 0) items.splice(i, 1)
+    }
   }
 
   function tick(dt) {
@@ -1249,7 +1286,13 @@ function run() {
         }
         break
       case "drop":
-        if ((!g.crates.some(c => c.air) && g.liquid <= g.liquidTarget && quiet()) || clock > g.dropUntil) startTurn()
+        if ((!g.crates.some(c => c.air) && g.liquid <= g.liquidTarget && quiet()) || clock > g.dropUntil) {
+          // Rising water or a bursting crate can take a team's last mole between turns.
+          const a = alive("a").length
+          const b = alive("b").length
+          if (!a || !b) finish(!a && !b ? "draw" : a ? "a" : "b")
+          else startTurn()
+        }
         break
       default:
         break
@@ -1278,15 +1321,11 @@ function run() {
       d.acc += step
       if (d.acc > 12) {
         d.acc = 0
-        const c = [Math.round(m.x), Math.round(m.y - BODY), 22]
-        g.craters.push(c)
-        cutLoose(c, m.id)
+        keepCrater([Math.round(m.x), Math.round(m.y - BODY), 22], m.id)
       }
       return
     }
-    const c = [Math.round(m.x), Math.round(m.y - BODY), 22]
-    g.craters.push(c)
-    cutLoose(c, m.id)
+    keepCrater([Math.round(m.x), Math.round(m.y - BODY), 22], m.id)
     g.dig = null
     Object.assign(m, {air: true, vx: 0, vy: 0})
     g.phase = "aim"
@@ -1310,9 +1349,18 @@ function run() {
     }
     if (linked && g && driving() && !paused && now - lastSent > 50) sendState()
     liveControls()
-    draw(now / 1000, paused ? 0 : dt)
+    // Behind the pause card nothing moves: redraw only when the size or theme changes, or once a second.
+    const still = paused || card.shown
+    const key = still ? `${canvas.width}x${canvas.height}|${pageBg}|${P && P.night}` : ""
+    if (!still || key !== stillKey || now - stillAt > 1000) {
+      draw(now / 1000, paused ? 0 : dt)
+      stillKey = key
+      stillAt = now
+    }
     requestAnimationFrame(frame)
   }
+  let stillKey = ""
+  let stillAt = 0
 
   function draw(t, dt) {
     const {s, ox, oy, dpr} = view
@@ -1356,7 +1404,7 @@ function run() {
     const act = activeMole()
     const aimPt = driving() ? aimAt() : remoteAim
     const aimInfo = !act ? null : driving() ? (aimPt ? aimVector(aimPt.x, aimPt.y) : null) : remoteAim && remoteAim.info
-    const w = weapon(g.weapon[g.turn])
+    const w = curWeapon()
     const aiming = act && g.phase === "aim"
     // The active mole goes last, holding its weapon and pointing it.
     const living = g.moles.filter(m => !m.dead)
@@ -1416,7 +1464,9 @@ function run() {
   /* ---------- Layout & input ---------- */
 
   function layout() {
-    const dpr = Math.min(window.devicePixelRatio || 1, 3)
+    // At 2x the map's own pixels already land about one to one on the screen; 3x would fill more than
+    // twice the pixels every frame for art that can't get sharper.
+    const dpr = Math.min(window.devicePixelRatio || 1, 2)
     const {w: Wp, h: Hp} = arenaSize()
     canvas.width = Math.round(Wp * dpr)
     canvas.height = Math.round(Math.max(10, Hp) * dpr)
@@ -1446,7 +1496,7 @@ function run() {
     return {x: c.x + aim.dx, y: c.y + aim.dy}
   }
   function setAim(p) {
-    const w = weapon(g.weapon[g.turn])
+    const w = curWeapon()
     const m = activeMole()
     if (w.aim === "target") aim = {spot: true, x: p.x, y: p.y}
     else if (w.aim === "place") {
@@ -1461,7 +1511,7 @@ function run() {
   /** What Fire would do now, or null if it can't. */
   function fireReady() {
     if (!canAim()) return null
-    const w = weapon(g.weapon[g.turn])
+    const w = curWeapon()
     if (w.aim === "place") return {}
     const p = aimAt()
     if (!p) return null
@@ -1475,7 +1525,7 @@ function run() {
     unlockAudio()
     const f = fireReady()
     if (!f) return
-    dragging = null
+    dragging = false
     if (f.target) aim = null
     fire(f.a || null, f.target)
   }
@@ -1524,7 +1574,7 @@ function run() {
     if (tapMole(p)) return
     // Dragging only aims: nothing goes off until Fire.
     setAim(p)
-    dragging = {sx: e.clientX, sy: e.clientY}
+    dragging = true
     try { canvas.setPointerCapture(e.pointerId) } catch {}
     e.preventDefault()
   })
@@ -1532,7 +1582,7 @@ function run() {
     if (!dragging || !canDrag()) return
     setAim(toWorld(e.clientX, e.clientY))
   })
-  const endDrag = () => { dragging = null }
+  const endDrag = () => { dragging = false }
   canvas.addEventListener("pointerup", endDrag)
   canvas.addEventListener("pointercancel", endDrag)
 
@@ -1572,7 +1622,7 @@ function run() {
     }
     m.flipped = false
     moved()
-    jumpQueued = "fwd"
+    jumpQueued = true
     jumpAt = now
   }
   $("#mo-jump").addEventListener("click", jump)
@@ -1640,7 +1690,7 @@ function run() {
     $("#mo-left").disabled = !can
     $("#mo-right").disabled = !can
     $("#mo-jump").disabled = !can
-    const w = weapon(g.weapon[g.turn])
+    const w = curWeapon()
     const a = g.ammo[g.turn][w.id]
     const btn = $("#mo-weapon")
     btn.disabled = watching || g.phase !== "aim" || !!g.shotsLeft
@@ -1656,14 +1706,24 @@ function run() {
     sw.hidden = watching || gp.pick !== "choose"
     sw.disabled = !canSwitch()
     const hint = $("#mo-hint")
-    const pickHint = canSwitch() ? " Tap another of your moles to play it." : ""
     const said = hint.textContent
-    hint.textContent = g.phase === "over" ? "" : watching ? `${nameOf(g.turn)} is playing on the other phone` : g.phase === "aim" ? (g.shotsLeft ? "One more shot: aim, then Fire." : (HINTS[w.aim] || "") + pickHint) : g.phase === "retreat" ? (shots.some(s => s.kind === "hedgehog") ? "Run! Tap the map to set off the hedgehog." : "Run for cover!") : ""
+    hint.textContent = hintText(w, watching)
     // A new hint shows again, then fades.
     if (hint.textContent !== said) { hint.style.animation = "none"; void hint.offsetWidth; hint.style.animation = "" }
     controlsLive = liveKey()
     if (!menu.hidden && g.phase !== "aim") closeMenu()
   }
+  function hintText(w, watching) {
+    if (g.phase === "over") return ""
+    if (watching) return `${nameOf(g.turn)} is playing on the other phone`
+    if (g.phase === "aim") {
+      if (g.shotsLeft) return "One more shot: aim, then Fire."
+      return (HINTS[w.aim] || "") + (canSwitch() ? " Tap another of your moles to play it." : "")
+    }
+    if (g.phase === "retreat") return shots.some(s => s.kind === "hedgehog") ? "Run! Tap the map to set off the hedgehog." : "Run for cover!"
+    return ""
+  }
+
   // Fire and switch follow the aim and the clock: check them every frame, touch the page only on change.
   let controlsLive = ""
   const liveKey = () => (g ? `${!!fireReady()}|${canSwitch()}|${g.phase}` : "")
@@ -1778,7 +1838,7 @@ function run() {
     if (linked && !fromNet && paused !== p) link.send({t: "mo-pause", p})
     paused = p
     pauseReason = reason
-    dragging = null
+    dragging = false
     walking = 0
     closeMenu()
     if (p) showCard()
@@ -1819,6 +1879,7 @@ function run() {
     const left = at => r2(Math.max(0, (at || 0) - clock))
     link.send({
       t: "mo",
+      seed: g.seed,
       g: {storm: !!g.storm, turn: g.turn, active: g.active, phase: g.phase, timer: r2(g.timer), retreat: r2(g.retreat), wind: g.wind, liquid: r1(g.liquid), liquidTarget: g.liquidTarget, weapon: g.weapon, fuse: g.fuse, shotsLeft: g.shotsLeft, turnNo: g.turnNo, ammo: g.ammo},
       m: g.moles.map(m => [r1(m.x), r1(m.y), Math.round(m.hp), m.face, +!!m.dead, +!!m.air, +(m.walkT > 0), r2(m.squash || 0), left(m.hurtT), m.talk && m.talk.until > clock ? [m.talk.text, left(m.talk.until)] : 0, +!!m.dying, m.frozen || 0, m.burn || 0]),
       s: shots.map(x => [x.kind, r1(x.x), r1(x.y), r1(x.vx), r1(x.vy), r2(x.spin || 0), x.dir || 0, x.fuse == null ? null : r2(x.fuse), +!!x.air]),
@@ -1862,6 +1923,8 @@ function run() {
   // A frame from the playing phone. Everything in it is checked before use.
   function onStream(d) {
     if (!g || driving()) return
+    // A frame still in flight from the previous game must not carve into this one.
+    if (d.seed != null && d.seed !== g.seed) return
     const gs = cleanG(d.g, g)
     if (!gs) return
     Object.assign(g, gs)
@@ -1936,6 +1999,7 @@ function run() {
     }
     loadThings(d)
     shots = []
+    pieces = []
     later = []
     remoteAim = null
     g.liquidTarget = g.liquid
@@ -1943,6 +2007,7 @@ function run() {
     resetTurn()
     snapshot = JSON.stringify(d)
     save()
+    greet()
     updateControls()
   }
 
